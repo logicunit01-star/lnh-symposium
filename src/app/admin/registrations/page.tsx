@@ -27,7 +27,7 @@ export default async function Registrations({ searchParams }: { searchParams: { 
   const qs = new URLSearchParams(Object.entries(searchParams).filter(([k, v]) => v && k !== "page") as any).toString();
   return (
     <>
-      <PageTitle title="Registrations" sub={`${n} matching`} actions={can(u, "registrations.export") ? <a href="/api/admin/export/registrations" className="a-btn-ghost">Export CSV</a> : undefined} />
+      <PageTitle title="Registrations" sub={`${n} matching`} actions={can(u, "registrations.export") ? <><a href="/api/admin/export/registrations" className="a-btn-ghost">Export CSV</a><a href="/api/admin/export/registrations?format=xlsx" className="a-btn-ghost">Export Excel</a></> : undefined} />
       <form className="a-card mb-4 grid gap-3 p-4 sm:grid-cols-[1fr_auto_auto_auto]">
         <input name="q" defaultValue={searchParams.q} placeholder="Search name, reg no., email, phone, institution…" className="a-input" />
         <select name="status" defaultValue={searchParams.status ?? ""} className="a-input"><option value="">All statuses</option>{["PENDING", "PAID", "WAIVED", "FAILED", "REFUNDED"].map((x) => <option key={x}>{x}</option>)}</select>

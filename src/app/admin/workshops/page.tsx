@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, CalendarClock, Download, Hourglass, Layers, Ticket, Wallet } from "lucide-react";
+import { AlertTriangle, CalendarClock, Download, FileSpreadsheet, Hourglass, Layers, Ticket, Wallet } from "lucide-react";
 import { requirePerm, staffScope } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { getEvent } from "@/lib/event";
@@ -39,12 +39,18 @@ export default async function WorkshopConsole({ searchParams }: { searchParams: 
     const sq = p.toString(); return `/admin/workshops${sq ? `?${sq}` : ""}`;
   };
 
+  const exportQ = q({ asOf: undefined }).replace("/admin/workshops", "");
+
   return (
     <>
       <PageTitle title="Workshop Programme"
         sub={sc.all ? "Committee console: registrations, capacity, income and the approval queue for the pre-symposium workshops. Updates live as people register."
           : sc.departments.length ? `Department view: ${sc.departments.join(", ")}. You see only your department's workshops.` : "Department view: you are not linked to a department yet. Ask the Super Admin (Users & roles)."}
-        actions={<a href={`/api/admin/workshops/pdf${q({ asOf: undefined }).replace("/admin/workshops", "")}`} className="a-btn-ghost" title="The workshops in the current filter, with date, venue, director, registrations, fee and status"><Download className="h-4 w-4" />Export PDF</a>} />
+        actions={<>
+          <a href={`/api/admin/workshops/pdf${exportQ}`} className="a-btn-ghost" title="The workshops in the current filter, with date, venue, director, registrations, fee and status"><Download className="h-4 w-4" />Export PDF</a>
+          {/* 29 Nov 2026 (LNH): Excel wherever a PDF report can be downloaded */}
+          <a href={`/api/admin/workshops/pdf${exportQ ? `${exportQ}&` : "?"}format=xlsx`} className="a-btn-ghost" title="The same report as an Excel workbook"><FileSpreadsheet className="h-4 w-4" />Export Excel</a>
+        </>} />
       <WpTabs active="dash" pending={k.pendingNew + k.pendingRevision} canSubmit={can(u, "workshops.submit")} canVenues={can(u, "venues")} canCheckin={can(u, "checkin")} />
       {searchParams.denied && <p className="mb-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">You don’t have access to that section.</p>}
       {searchParams.deleted && <p className="mb-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Request withdrawn.</p>}
@@ -154,7 +160,8 @@ export default async function WorkshopConsole({ searchParams }: { searchParams: 
                 <td className="min-w-[110px]"><span className="font-semibold">{r.booked}</span>{r.waiting > 0 && <span className="text-xs text-slate-400"> +{r.waiting} wait</span>}
                   {r.w.status === "APPROVED" && r.w.capacity ? <div className="mt-1"><Bar pct={r.fill} tone={r.fill >= 1 ? "red" : r.fill < LOW_FILL ? "amber" : "blue"} /></div> : null}</td>
                 <td className="text-sm">{r.w.capacity ?? "—"}</td>
-                <td><WpStatus s={r.w.status} locked={r.w.locked} /></td>
+                <td><WpStatus s={r.w.status} locked={r.w.locked} />
+                  {r.w.status === "REJECTED" && <p className="mt-1 max-w-[240px] text-xs text-rose-700"><b>Reason:</b> {r.w.reviewNote || "not recorded"}</p>}</td>
                 <td className="whitespace-nowrap text-right text-xs font-semibold">
                   <Link href={`/admin/workshops/${r.w.id}`} className="text-lnh-blue hover:underline">View</Link>
                   {canEdit(r) && <> · <Link href={`/admin/workshops/${r.w.id}/edit`} className="text-lnh-blue hover:underline">Edit</Link></>}

@@ -86,7 +86,7 @@ export async function workshopsListPdf(rows: WpRow[], o: { eventName: string; fi
     { h: "Reg / cap", w: 48, get: (r) => `${r.booked} / ${r.w.capacity ?? "-"}` },
     { h: "Paid", w: 30, get: (r) => String(r.confirmed) },
     { h: "Fee", w: 52, get: (r) => pkr(r.w.fee) },
-    { h: "Status", w: 90, get: statusText },
+    { h: "Status", w: 90, get: (r) => `${statusText(r)}${r.w.status === "REJECTED" ? `\nReason: ${r.w.reviewNote || "not recorded"}` : ""}` },
   ];
   const scale = (W - 2 * M) / cols.reduce((a, x) => a + x.w, 0);
   cols.forEach((x) => (x.w *= scale));
@@ -149,6 +149,12 @@ export async function workshopDetailPdf(r: WpRow, o: { eventName: string; depart
   for (const ln of wrap(w.title, c.bold, 15, width)) { c.page.drawText(ln, { x: M, y: c.y - 15, size: 15, font: c.bold, color: NAVY }); c.y -= 19; }
   para(`${w.workshopNo ? `${w.workshopNo} · ` : ""}${w.department ?? ""}${w.category ? ` · ${CATEGORY_LABEL[w.category]}` : ""}${w.themeWeek ? ` · Week ${w.themeWeek}${o.weekLabel ? ` (${o.weekLabel})` : ""}` : ""}`, 9.5);
 
+  // 29 Nov 2026 (LNH): the rejection status with its reason
+  if (w.status === "REJECTED" || w.reviewNote) {
+    heading(w.status === "REJECTED" ? "Rejected by the Workshop Committee" : "Committee note");
+    if (w.status === "REJECTED" && w.reviewedAt) para(`Decided ${fmtDateTime(w.reviewedAt)}`, 8.5);
+    para(w.status === "REJECTED" ? `Reason: ${w.reviewNote || "not recorded"}` : w.reviewNote);
+  }
   heading("Schedule and venue");
   grid([
     [w.days > 1 ? "Dates" : "Date", `${dateText(r)}${w.days > 1 ? ` (${w.days} full days)` : ""}`], ["Time (24h)", r.time.replace("–", "-")], ["Venue", venueText(r)],

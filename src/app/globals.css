@@ -153,3 +153,19 @@ html[data-theme="light"] .site :is(input, textarea)::placeholder { color: rgb(14
 html[data-theme="light"] .site .err { color: rgb(190 18 60); }
 /* the field that has an error (server or browser check) is outlined in red */
 .site .field-invalid :is(.input, input, select, textarea), .site :has(> .err) > :is(.input, input, select, textarea), .site :has(> .err) > div > :is(.input, input) { border-color: rgb(225 29 72) !important; }
+
+/* ---------- /venues: approved campus map (LNH, 29 Nov 2026). The drawing is light in both site themes. ---------- */
+.vmap .vm-n { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; color: #fff; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+.vmap .vm-n-lg { min-width: 30px; height: 30px; border-radius: 15px; font-size: 14px; padding: 0 8px; }
+.vmap .vm-frame { background: #fff; border: 1px solid #E5E7EB; color: #4B5563; }
+.vmap .vm-hint { border-top: 1px solid #E5E7EB; color: #4B5563; }
+.vmap .vm-full { background: #fff; color: #111827; border: 1px solid #D1D5DB; box-shadow: 0 2px 6px rgba(0,0,0,.15); }
+.vmap .vm-full:focus-visible, .vmap .pin:focus-visible, .vmap .vm-scroll:focus-visible { outline: 3px solid #2563EB; outline-offset: 2px; }
+.vmap .vm-qr { background: #fff; }
+.vmap .vm-scroll { overflow: auto; -webkit-overflow-scrolling: touch; }
+.vmap .vm-campus { display: block; width: 100%; height: auto; min-width: 980px; }
+.vmap .pin { cursor: pointer; transition: opacity .15s; }
+.vmap .pin.dim { opacity: .35; }
+.vmap .hb { fill: #D3D7DD; stroke: #8E96A3; stroke-width: 1.3; transition: fill .3s, stroke .3s, stroke-width .3s; }
+.vmap .hb.sel { stroke-width: 3.2; }
+@media (prefers-reduced-motion: reduce) { .vmap .pin, .vmap .hb { transition: none; } }

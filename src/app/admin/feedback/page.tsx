@@ -28,7 +28,7 @@ export default async function FeedbackBoard() {
   return (
     <>
       <AutoRefresh seconds={10} />
-      <PageTitle title="Live feedback" sub="Real-time compilation of QR feedback across all sessions · refreshes every 10 s" actions={<a href="/api/admin/export/feedback" className="a-btn-ghost">Export CSV</a>} />
+      <PageTitle title="Live feedback" sub="Real-time compilation of QR feedback across all sessions · refreshes every 10 s" actions={<><a href="/api/admin/export/feedback" className="a-btn-ghost">Export CSV</a><a href="/api/admin/export/feedback?format=xlsx" className="a-btn-ghost">Export Excel</a></>} />
       <div className="grid gap-4 sm:grid-cols-3">
         <Stat label="Responses" value={total} />
         <Stat label="Average rating" value={`${avg} / 5`} accent="amber" />

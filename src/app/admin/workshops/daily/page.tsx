@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FileSpreadsheet } from "lucide-react";
 import { requirePerm, staffScope } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { dailySheet, workshopDates } from "@/lib/wp";
@@ -43,7 +44,11 @@ export default async function Daily({ searchParams }: { searchParams: { date?: s
               {fmtDate(new Date(`${d}T12:00:00+05:00`), { weekday: "short", day: "numeric", month: "short" })}
             </Link>
           ))}
-          <span className="ml-auto"><PrintButton /></span>
+          <span className="ml-auto flex gap-2">
+            {/* 29 Nov 2026 (LNH): Excel next to Print / PDF */}
+            <a href={`/api/admin/workshops/daily?${ranged ? `from=${from}&to=${to}` : `date=${date}`}`} className="a-btn-ghost"><FileSpreadsheet className="h-4 w-4" />Excel</a>
+            <PrintButton />
+          </span>
         </div>
         <form action="/admin/workshops/daily" className="mb-5 flex flex-wrap items-end gap-3 rounded-xl bg-slate-50 p-3">
           <label className="text-xs font-semibold text-slate-600">From<input type="date" name="from" defaultValue={from ?? ""} className="a-input mt-1 w-auto py-1.5" /></label>

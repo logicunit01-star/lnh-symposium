@@ -23,7 +23,7 @@ export default async function SessionDash({ params }: { params: { id: string } }
     <>
       <PageTitle title={x.title} sub={`${x.workshopNo ? `${x.workshopNo} · ` : ""}${SESSION_TYPE_LABEL[x.type]} · Day ${x.day}, ${fmtDate(x.startsAt, { weekday: "long", day: "numeric", month: "long" })} · ${fmtTime(x.startsAt)}–${fmtTime(x.endsAt)} · ${x.hall ?? ""}`}
         actions={<>
-          {can(u, "registrations.export") && <a href={`/api/admin/export/registrations?session=${x.id}`} className="a-btn-ghost">Export participants</a>}
+          {can(u, "registrations.export") && <><a href={`/api/admin/export/registrations?session=${x.id}`} className="a-btn-ghost">Export participants (CSV)</a><a href={`/api/admin/export/registrations?session=${x.id}&format=xlsx`} className="a-btn-ghost">Excel</a></>}
           {x.type === "WORKSHOP" ? (can(u, "workshops") && <Link href={`/admin/workshops/${x.id}`} className="a-btn-primary">Open in Workshop Programme</Link>)
             : x.proposal ? (can(u, "programme") && <Link href={`/admin/programme/${x.id}`} className="a-btn-primary">Open in Scientific Programme</Link>)
             : can(u, "sessions.edit") && <Link href={`/admin/sessions/${x.id}/edit`} className="a-btn-primary">Edit session</Link>}

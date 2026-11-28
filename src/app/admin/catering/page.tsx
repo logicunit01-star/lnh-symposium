@@ -1,9 +1,7 @@
 import { Fragment } from "react";
-import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
-import { db, schema as s } from "@/lib/db";
+import { FileSpreadsheet } from "lucide-react";
 import { requirePerm } from "@/lib/auth";
-import { getEvent } from "@/lib/event";
-import { seatsTaken } from "@/lib/queries";
+import { cateringData } from "@/lib/catering";
 import { PageTitle } from "@/components/admin/ui";
 import { PrintButton } from "@/components/admin/PrintButton";
 import { fmtDate, fmtDateTime, fmtTime24 } from "@/lib/utils";
@@ -11,59 +9,14 @@ import { fmtDate, fmtDateTime, fmtTime24 } from "@/lib/utils";
 export const metadata = { title: "Catering headcounts" };
 export const dynamic = "force-dynamic";
 
-const dayKey = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(d); // YYYY-MM-DD
-
 /** Food department (read only): expected headcounts per symposium day and per workshop, for meal and tea planning. */
 export default async function Catering() {
   await requirePerm("catering");
-  const ev = await getEvent();
-  const [regs, workshops, taken, sessions, people, listed] = await Promise.all([
-    db.select({
-      status: s.registrations.paymentStatus, source: s.registrations.source, banquet: s.registrations.banquetQty, type: s.registrations.regType, approval: s.registrations.approvalStatus,
-      pass: s.registrations.hasPass,
-    }).from(s.registrations).where(inArray(s.registrations.paymentStatus, ["PENDING", "PAID", "WAIVED"])),
-    db.select({ w: s.sessions, v: s.venues }).from(s.sessions).leftJoin(s.venues, eq(s.venues.id, s.sessions.venueId))
-      .where(and(eq(s.sessions.type, "WORKSHOP"), eq(s.sessions.status, "APPROVED"))).orderBy(asc(s.sessions.startsAt)),
-    seatsTaken(),
-    db.select().from(s.sessions).where(and(ne(s.sessions.type, "WORKSHOP"), ne(s.sessions.type, "BREAK"), inArray(s.sessions.status, ["APPROVED"]))),
-    db.select({ sessionId: s.sessionPeople.sessionId, name: s.sessionPeople.name, email: s.sessionPeople.email, status: s.sessionPeople.inviteStatus }).from(s.sessionPeople),
-    db.select({ sessionId: s.sessionSpeakers.sessionId, speakerId: s.sessionSpeakers.speakerId }).from(s.sessionSpeakers),
-  ]);
-
-  const live = regs.filter((r) => r.type === "PARTICIPANT" || r.approval === "APPROVED");
-  // One banquet pass is included with every purchased Symposium Pass, plus the paid extras (D3)
-  const seats = (r: (typeof live)[number]) => (r.type === "PARTICIPANT" && r.pass ? 1 : 0) + (r.banquet ?? 0);
-  const banquetConfirmed = live.filter((r) => r.status !== "PENDING").reduce((a, r) => a + seats(r), 0);
-  const banquetPending = live.filter((r) => r.status === "PENDING").reduce((a, r) => a + seats(r), 0);
-  const guests = live.filter((r) => r.type === "GUEST").length, volunteers = live.filter((r) => r.type === "VOLUNTEER").length;
-  const passConfirmed = regs.filter((r) => r.pass && r.status !== "PENDING" && (r.type === "PARTICIPANT" || r.approval === "APPROVED")).length;
-  const passPending = regs.filter((r) => r.pass && r.status === "PENDING").length;
-  const onsite = regs.filter((r) => r.pass && r.source === "ONSITE").length;
-
-  // Symposium days: delegates hold a pass for all days; faculty = distinct people on that day's sessions
-  const days = ev.eventDays.map((d) => {
-    const ses = sessions.filter((x) => dayKey(x.startsAt) === d);
-    const ids = new Set(ses.map((x) => x.id));
-    const faculty = new Set([
-      ...people.filter((p) => ids.has(p.sessionId) && !["DECLINED", "WITHDRAWN"].includes(p.status)).map((p) => (p.email || p.name).toLowerCase()),
-      ...listed.filter((x) => ids.has(x.sessionId)).map((x) => `speaker:${x.speakerId}`),
-    ]);
-    const audience = ses.reduce((a, x) => a + (x.expectedAudience ?? 0), 0);
-    return { d, sessions: ses.length, faculty: faculty.size, audience, delegates: passConfirmed + passPending };
-  });
-
-  // Workshops: participants + workshop team (lead faculty, facilitators, volunteers, technicians)
-  const ws = workshops.map(({ w, v }) => {
-    const booked = taken[w.id] ?? 0;
-    const team = 1 + (w.facilitators ?? 0) + (w.volunteers ?? 0) + (w.technicians ?? 0);
-    return { w, v, booked, team, total: booked + team };
-  });
-  const byDate = new Map<string, typeof ws>();
-  ws.forEach((x) => { const k = dayKey(x.w.startsAt); byDate.set(k, [...(byDate.get(k) ?? []), x]); });
+  const { passConfirmed, passPending, onsite, banquetConfirmed, banquetPending, guests, volunteers, days, ws, byDate } = await cateringData();
 
   return (
     <>
-      <PageTitle title="Catering headcounts" sub={`Read-only view for the Food department. Figures update live as people register; refreshed ${fmtDateTime(new Date())}.`} actions={<PrintButton />} />
+      <PageTitle title="Catering headcounts" sub={`Read-only view for the Food department. Figures update live as people register; refreshed ${fmtDateTime(new Date())}.`} actions={<><a href="/api/admin/catering" className="a-btn-ghost"><FileSpreadsheet className="h-4 w-4" />Excel</a><PrintButton /></>} />
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         <div className="a-card p-4"><p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Symposium delegates (confirmed)</p><p className="font-display text-3xl font-bold text-slate-900">{passConfirmed}</p><p className="text-xs text-slate-500">Paid or fee waived</p></div>
         <div className="a-card p-4"><p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Awaiting payment</p><p className="font-display text-3xl font-bold text-slate-900">{passPending}</p><p className="text-xs text-slate-500">May still attend; plan a margin</p></div>

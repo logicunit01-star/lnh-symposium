@@ -2,6 +2,7 @@ import { asc, eq } from "drizzle-orm";
 import { db, schema as s } from "@/lib/db";
 import { apiUser } from "@/lib/auth";
 import { toCsv, csvResponse } from "@/lib/csv";
+import { recordsSheet, wantsXlsx, xlsxResponse } from "@/lib/xlsx";
 
 export async function GET(req: Request) {
   if (!(await apiUser("registrations.export"))) return new Response("Forbidden", { status: 403 });
@@ -17,5 +18,8 @@ export async function GET(req: Request) {
     Sessions: r.items.map((i) => i.session.title).join(" | "), WorkshopIDs: r.items.map((i) => i.session.workshopNo).filter(Boolean).join(" | "), RegisteredAt: r.createdAt,
     ...(sessionId ? { AttendedSession: r.items.find((i) => i.sessionId === sessionId)?.attendedAt ?? "" } : {}),
   }));
-  return csvResponse(`registrations${sessionId ? "-session" : ""}-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(rows));
+  const name = `registrations${sessionId ? "-session" : ""}-${new Date().toISOString().slice(0, 10)}`;
+  // ?format=xlsx: the same columns as an Excel workbook (LNH, 29 Nov 2026)
+  if (wantsXlsx(req)) return xlsxResponse(`${name}.xlsx`, [recordsSheet(sessionId ? "Participants" : "Registrations", rows)]);
+  return csvResponse(`${name}.csv`, toCsv(rows));
 }

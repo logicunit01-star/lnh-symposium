@@ -210,10 +210,24 @@ export default async function Home() {
             )}
           </Reveal>
           <Reveal delay={100}>
-            <a href={ev.galleryUrl || GALLERY_DEFAULT} target="_blank" rel="noreferrer" className="on-dark group relative flex h-full min-h-[220px] flex-col justify-end overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-lnh-blue via-lnh-navy to-ink-700 p-6">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {ev.galleryThumbUrl && <img src={ev.galleryThumbUrl} alt="" className="absolute inset-0 h-full w-full object-cover opacity-70 transition duration-700 group-hover:scale-105" loading="lazy" />}
-              <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/40 to-transparent" />
+            {/* 29 Nov 2026 (LNH, Hamza): the 8th symposium photo is the gallery thumbnail (as in the reference screenshot); a URL in Event settings still overrides it.
+                Responsive: 4:3 on phones, 16:9 on small tablets (photo cropped to fill), the teaser's height from md up (photo fitted to the card's width on the dark night sky so the whole "8th LNH Symposium" sign shows, as in the reference). */}
+            <a href={ev.galleryUrl || GALLERY_DEFAULT} target="_blank" rel="noreferrer" aria-label="8th LNH Symposium gallery: view the photos (opens in a new tab)"
+              className="on-dark group relative flex aspect-[4/3] h-full flex-col justify-end overflow-hidden rounded-3xl border border-white/10 bg-[#07060d] p-5 sm:aspect-video sm:p-6 md:aspect-auto md:min-h-[220px]">
+              {ev.galleryThumbUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={ev.galleryThumbUrl} alt="" className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105" loading="lazy" />
+              ) : (
+                <picture>
+                  <source type="image/webp" srcSet="/images/symposium-8-gallery-800.webp 800w, /images/symposium-8-gallery-1400.webp 1400w" sizes="(min-width: 768px) 34vw, 100vw" />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/images/symposium-8-gallery-800.jpg" srcSet="/images/symposium-8-gallery-800.jpg 800w, /images/symposium-8-gallery-1400.jpg 1400w" sizes="(min-width: 768px) 34vw, 100vw"
+                    width={1400} height={933} alt="" loading="lazy" decoding="async"
+                    className="absolute inset-0 h-full w-full object-cover object-[22%_50%] transition duration-700 group-hover:scale-105 sm:object-[30%_50%] md:inset-auto md:left-[-6%] md:top-[46%] md:h-auto md:w-[125%] md:max-w-none md:-translate-y-1/2" />
+                </picture>
+              )}
+              {!ev.galleryThumbUrl && <div className="absolute inset-x-0 top-0 hidden h-1/3 bg-gradient-to-b from-[#07060d] to-transparent md:block" />}
+              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
               <Images className="relative h-8 w-8 text-white/80" />
               <p className="relative mt-3 font-display text-2xl font-bold text-white">8<sup className="text-[0.55em]">th</sup> LNH Symposium gallery</p>
               <p className="relative mt-1 flex items-center gap-1.5 text-sm text-white/90">View the photos <ArrowUpRight className="h-4 w-4" /></p>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { asc, desc, eq } from "drizzle-orm";
-import { Download, ExternalLink, Lock, Pencil, Users } from "lucide-react";
+import { Ban, Download, ExternalLink, FileSpreadsheet, Lock, Pencil, Users } from "lucide-react";
 import { db, schema as s } from "@/lib/db";
 import { requirePerm, staffScope } from "@/lib/auth";
 import { can } from "@/lib/permissions";
@@ -43,6 +43,7 @@ export default async function WorkshopDetail({ params, searchParams }: { params:
           {canEdit && <Link href={`/admin/workshops/${w.id}/edit`} className="a-btn-ghost"><Pencil className="h-4 w-4" />Edit</Link>}
           {/* 23 Nov 2026 (LNH): workshop details as PDF for the Chair */}
           <a href={`/api/admin/workshops/pdf?id=${w.id}`} className="a-btn-ghost"><Download className="h-4 w-4" />Details PDF</a>
+          <a href={`/api/admin/workshops/pdf?id=${w.id}&format=xlsx`} className="a-btn-ghost"><FileSpreadsheet className="h-4 w-4" />Details Excel</a>
           {w.status === "APPROVED" && <a href={`/workshops/${w.slug}/flyer`} className="a-btn-ghost"><Download className="h-4 w-4" />{w.flyerStatus === "APPROVED" ? "Flyer PDF" : "Flyer preview"}</a>}
           {w.status === "APPROVED" && <Link href={`/workshops#${w.slug}`} target="_blank" className="a-btn-ghost"><ExternalLink className="h-4 w-4" />Catalogue</Link>}
           {can(u, "sessions") && <Link href={`/admin/sessions/${w.id}`} className="a-btn-primary"><Users className="h-4 w-4" />Participants</Link>}
@@ -52,6 +53,17 @@ export default async function WorkshopDetail({ params, searchParams }: { params:
       {searchParams.locked && <p className="mb-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">This request is locked after the committee decision, or you cannot edit it.</p>}
       {searchParams.err === "note" && <p className="mb-4 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-800">Give the reason when rejecting a request.</p>}
 
+      {/* 29 Nov 2026 (LNH): rejection status with the reason, the date and who decided, for the department */}
+      {w.status === "REJECTED" && (() => { const d = history.find((h) => h.toStatus === "REJECTED"); return (
+        <div role="status" className="mb-4 flex gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900">
+          <Ban className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
+          <div>
+            <p className="font-semibold">Rejected by the Workshop Committee{d?.userName ? ` (${d.userName})` : ""}{(w.reviewedAt ?? d?.createdAt) ? ` on ${fmtDateTime((w.reviewedAt ?? d!.createdAt)!)}` : ""}</p>
+            <p className="mt-1"><span className="font-semibold">Reason: </span>{w.reviewNote || d?.note || "No reason recorded."}</p>
+            <p className="mt-1 text-xs text-rose-800/80">This request is closed and will not appear on the website. To revise and resubmit it, ask a Workshop Committee Co-Chair to unlock it for revision.</p>
+          </div>
+        </div>
+      ); })()}
       {w.status === "APPROVED" && w.flyerStatus === "CHANGES" && (
         <div className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900">
           <p><b>Marketing asked for flyer changes</b>{w.flyerReviewedBy ? ` (${w.flyerReviewedBy})` : ""}: {w.flyerNote}</p>

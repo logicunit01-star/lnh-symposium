@@ -1,0 +1,696 @@
+{
+ "groups": [
+  {
+   "slug": "registration",
+   "title": "Main Registration Desk",
+   "points": [
+    1
+   ],
+   "cat": "reg",
+   "color": "#D62839",
+   "gate": "Gate # 01",
+   "howto": "Start here: collect your badge and symposium kit. Lower wing of the Convention Centre, on the road in from Gate # 01.",
+   "floors": [],
+   "note": "Start here: collect your badge and symposium kit. Lower wing of the Convention Centre, on the road in from Gate # 01.",
+   "gmaps": "",
+   "rooms": []
+  },
+  {
+   "slug": "convention-centre",
+   "title": "Convention Centre Halls A–D",
+   "points": [
+    2
+   ],
+   "cat": "session",
+   "color": "#1F5FAD",
+   "gate": "Gate # 02",
+   "howto": "Enter from Gate # 02 · Near Executive / Special Ward",
+   "floors": [
+    "Ground Floor"
+   ],
+   "note": "",
+   "gmaps": "",
+   "rooms": [
+    {
+     "name": "Convention Centre – Hall D",
+     "floor": "Ground Floor",
+     "gate": "Gate # 02",
+     "directions": "Near Executive / Special Ward",
+     "seats": 35,
+     "note": ""
+    },
+    {
+     "name": "Convention Centre – Hall A",
+     "floor": "Ground Floor",
+     "gate": "Gate # 02",
+     "directions": "Near Executive / Special Ward",
+     "seats": 90,
+     "note": ""
+    },
+    {
+     "name": "Convention Centre – Hall B",
+     "floor": "Ground Floor",
+     "gate": "Gate # 02",
+     "directions": "Near Executive / Special Ward",
+     "seats": 85,
+     "note": ""
+    },
+    {
+     "name": "Convention Centre – Hall C",
+     "floor": "Ground Floor",
+     "gate": "Gate # 02",
+     "directions": "Near Executive / Special Ward",
+     "seats": 50,
+     "note": ""
+    }
+   ]
+  },
+  {
+   "slug": "convention-centre-auditorium",
+   "title": "Convention Centre Auditorium",
+   "points": [
+    3
+   ],
+   "cat": "session",
+   "color": "#1F5FAD",
+   "gate": "Gate # 02",
+   "howto": "Enter from Gate # 02 · Near Executive / Special Ward",
+   "floors": [
+    "Ground Floor"
+   ],
+   "note": "",
+   "gmaps": "",
+   "rooms": [
+    {
+     "name": "Convention Centre – Auditorium",
+     "floor": "Ground Floor",
+     "gate": "Gate # 02",
+     "directions": "Near Executive / Special Ward",
+     "seats": 350,
+     "note": ""
+    }
+   ]
+  },
+  {
+   "slug": "medical-college",
+   "title": "Medical College",
+   "points": [
+    9
+   ],
+   "cat": "session",
+   "color": "#1F5FAD",
+   "gate": "Gate # 03",
+   "howto": "Enter from Gate # 03 · Library Corridor",
+   "floors": [
+    "Ground Floor",
+    "1st Floor"
+   ],
+   "note": "",
+   "gmaps": "",
+   "rooms": [
+    {
+     "name": "Medical College – Lecture Hall A",
+     "floor": "1st Floor",
+     "gate": "Gate # 03",
+     "directions": "Library Corridor",
+     "seats": 120,
+     "note": ""
+    },
+    {
+     "name": "Medical College – Lecture Hall B",
+     "floor": "1st Floor",
+     "gate": "Gate # 03",
+     "directions": "Block B",
+     "seats": 120,
+     "note": ""
+    },
+    {
+     "name": "Medical College – Lecture Hall C",
+     "floor": "1st Floor",
+     "gate": "Gate # 03",
+     "directions": "Block B",
+     "seats": 120,
+     "note": ""
+    },
+    {
+     "name": "Medical College – Anatomy Tutorial Room",
+     "floor": "Ground Floor",
+     "gate": "Gate # 03",
+     "directions": "Behind Babar Canteen, Link Building",
+     "seats": 50,
+     "note": ""
+    },
+    {
+     "name": "Medical College – Biochemistry Tutorial Room",
+     "floor": "Ground Floor",
+     "gate": "Gate # 03",
+     "directions": "Behind Babar Canteen, Link Building",
+     "seats": 50,
+     "note": ""
+    },
+    {
+     "name": "Medical College – Pharmacology Tutorial Room",
+     "floor": "1st Floor",
+     "gate": "Gate # 03",
+     "directions": "Near Committee Room, LNMC, Link Building",
+     "seats": 50,
+     "note": ""
+    },
+    {
+     "name": "Medical College – Pathology Tutorial Room",
+     "floor": "1st Floor",
+     "gate": "Gate # 03",
+     "directions": "Near Committee Room, LNMC, Link Building",
+     "seats": 50,
+     "note": ""
+    },
+    {
+     "name": "Medical College – Physiology Tutorial Room",
+     "floor": "1st Floor",
+     "gate": "Gate # 03",
+     "directions": "Near Committee Room, LNMC, Link Building",
+     "seats": 35,
+     "note": ""
+    },
+    {
+     "name": "Medical College – Community Medicine / Forensic Medicine Tutorial Room",
+     "floor": "1st Floor",
+     "gate": "Gate # 03",
+     "directions": "Near Committee Room, LNMC, Link Building",
+     "seats": 35,
+     "note": ""
+    },
+    {
+     "name": "Medical College – Histopathology Lab",
+     "floor": "1st Floor",
+     "gate": "Gate # 03",
+     "directions": "Block B, Near Lecture Hall B & C Medical College",
+     "seats": 50,
+     "note": ""
+    },
+    {
+     "name": "Medical College – Physiology Lab",
+     "floor": "Ground Floor",
+     "gate": "Gate # 03",
+     "directions": "Near Admin Officer, Medical College",
+     "seats": 50,
+     "note": ""
+    }
+   ]
+  },
+  {
+   "slug": "medical-technology",
+   "title": "BSMT – School of Medical Technology",
+   "points": [
+    7
+   ],
+   "cat": "workshop",
+   "color": "#0F8A6A",
+   "gate": "Gate # 01",
+   "howto": "Enter from Gate # 01 · Back Side of Nursing College, Block Q",
+   "floors": [
+    "Ground Floor"
+   ],
+   "note": "",
+   "gmaps": "",
+   "rooms": [
+    {
+     "name": "BSMT – Tutorial Room A",
+     "floor": "Ground Floor",
+     "gate": "Gate # 01",
+     "directions": "Back Side of Nursing College, Block Q",
+     "seats": 50,
+     "note": ""
+    },
+    {
+     "name": "BSMT – Tutorial Room B",
+     "floor": "Ground Floor",
+     "gate": "Gate # 01",
+     "directions": "Back Side of Nursing College, Block Q",
+     "seats": 50,
+     "note": ""
+    },
+    {
+     "name": "BSMT – Lecture Hall A",
+     "floor": "Ground Floor",
+     "gate": "Gate # 01",
+     "directions": "Back Side of Nursing College, Block Q",
+     "seats": 80,
+     "note": ""
+    },
+    {
+     "name": "BSMT – Lecture Hall B",
+     "floor": "Ground Floor",
+     "gate": "Gate # 01",
+     "directions": "Back Side of Nursing College, Block Q",
+     "seats": 80,
+     "note": ""
+    },
+    {
+     "name": "BSMT – Annexure Room",
+     "floor": "Ground Floor",
+     "gate": "Gate # 01",
+     "directions": "Back Side of Nursing College, Block Q",
+     "seats": 60,
+     "note": ""
+    }
+   ]
+  },
+  {
+   "slug": "college-of-nursing",
+   "title": "College of Nursing",
+   "points": [
+    13
+   ],
+   "cat": "workshop",
+   "color": "#0F8A6A",
+   "gate": "Gate # 02",
+   "howto": "Enter from Gate # 02 · Behind Hostel and Baithak Café",
+   "floors": [
+    "Ground Floor",
+    "1st Floor",
+    "2nd Floor",
+    "3rd Floor"
+   ],
+   "note": "",
+   "gmaps": "",
+   "rooms": [
+    {
+     "name": "College of Nursing – Hall A",
+     "floor": "Ground Floor",
+     "gate": "Gate # 02",
+     "directions": "Behind Hostel and Baithak Café",
+     "seats": 60,
+     "note": ""
+    },
+    {
+     "name": "College of Nursing – Hall B",
+     "floor": "1st Floor",
+     "gate": "Gate # 02",
+     "directions": "Behind Hostel and Baithak Café",
+     "seats": 30,
+     "note": ""
+    },
+    {
+     "name": "College of Nursing – Hall C",
+     "floor": "1st Floor",
+     "gate": "Gate # 02",
+     "directions": "Behind Hostel and Baithak Café",
+     "seats": 60,
+     "note": ""
+    },
+    {
+     "name": "College of Nursing – Hall D",
+     "floor": "2nd Floor",
+     "gate": "Gate # 02",
+     "directions": "Behind Hostel and Baithak Café",
+     "seats": 30,
+     "note": ""
+    },
+    {
+     "name": "College of Nursing – Hall E",
+     "floor": "2nd Floor",
+     "gate": "Gate # 02",
+     "directions": "Behind Hostel and Baithak Café",
+     "seats": 60,
+     "note": ""
+    },
+    {
+     "name": "College of Nursing – Hall F",
+     "floor": "3rd Floor",
+     "gate": "Gate # 02",
+     "directions": "Behind Hostel and Baithak Café",
+     "seats": 30,
+     "note": ""
+    }
+   ]
+  },
+  {
+   "slug": "physiotherapy",
+   "title": "School of Physiotherapy",
+   "points": [
+    12
+   ],
+   "cat": "workshop",
+   "color": "#0F8A6A",
+   "gate": "Gate # 03",
+   "howto": "Enter from Gate # 03 · Outside physiotherapy Department and at the stairs",
+   "floors": [
+    "Ground Floor",
+    "1st Floor"
+   ],
+   "note": "",
+   "gmaps": "",
+   "rooms": [
+    {
+     "name": "School of Physiotherapy – Lecture Hall 1",
+     "floor": "1st Floor",
+     "gate": "Gate # 03",
+     "directions": "Outside physiotherapy Department and at the stairs",
+     "seats": 50,
+     "note": ""
+    },
+    {
+     "name": "School of Physiotherapy – Lecture Hall 2",
+     "floor": "1st Floor",
+     "gate": "Gate # 03",
+     "directions": "Outside physiotherapy Department and at the stairs",
+     "seats": 50,
+     "note": ""
+    },
+    {
+     "name": "School of Physiotherapy – Lecture Hall 3",
+     "floor": "1st Floor",
+     "gate": "Gate # 03",
+     "directions": "Outside physiotherapy Department and at the stairs",
+     "seats": 50,
+     "note": ""
+    },
+    {
+     "name": "School of Physiotherapy – Lecture Hall 4",
+     "floor": "1st Floor",
+     "gate": "Gate # 03",
+     "directions": "Outside physiotherapy Department and at the stairs",
+     "seats": 50,
+     "note": ""
+    },
+    {
+     "name": "School of Physiotherapy – Lecture Hall 5",
+     "floor": "1st Floor",
+     "gate": "Gate # 03",
+     "directions": "Outside physiotherapy Department and at the stairs",
+     "seats": 50,
+     "note": ""
+    },
+    {
+     "name": "School of Physiotherapy – Lecture Hall A",
+     "floor": "Ground Floor",
+     "gate": "Gate # 03",
+     "directions": "Outside physiotherapy Department",
+     "seats": 50,
+     "note": ""
+    },
+    {
+     "name": "School of Physiotherapy – Lecture Hall B",
+     "floor": "Ground Floor",
+     "gate": "Gate # 03",
+     "directions": "Outside physiotherapy Department",
+     "seats": 50,
+     "note": ""
+    }
+   ]
+  },
+  {
+   "slug": "rsdc",
+   "title": "Research & Skills Development Centre (RSDC)",
+   "points": [
+    14
+   ],
+   "cat": "workshop",
+   "color": "#0F8A6A",
+   "gate": "Gate # 02",
+   "howto": "Enter from Gate # 02 · Near Baithak Café and Dukan Shop",
+   "floors": [
+    "Ground Floor"
+   ],
+   "note": "",
+   "gmaps": "",
+   "rooms": [
+    {
+     "name": "Research & Skills Development Centre – Room 4",
+     "floor": "Ground Floor",
+     "gate": "Gate # 02",
+     "directions": "Near Baithak Café and Dukan Shop",
+     "seats": 30,
+     "note": ""
+    },
+    {
+     "name": "Research & Skills Development Centre – Room 3",
+     "floor": "Ground Floor",
+     "gate": "Gate # 02",
+     "directions": "Near Baithak Café and Dukan Shop",
+     "seats": 20,
+     "note": ""
+    },
+    {
+     "name": "Research & Skills Development Centre – Animal Lab",
+     "floor": "Ground Floor",
+     "gate": "Gate # 02",
+     "directions": "Near Baithak Café and Dukan Shop",
+     "seats": 20,
+     "note": ""
+    },
+    {
+     "name": "Research & Skills Development Centre – Laparoscopy Lab",
+     "floor": "Ground Floor",
+     "gate": "Gate # 02",
+     "directions": "Near Baithak Café and Dukan Shop",
+     "seats": 20,
+     "note": ""
+    },
+    {
+     "name": "Research & Skills Development Centre – Computer Lab",
+     "floor": "Ground Floor",
+     "gate": "Gate # 02",
+     "directions": "Near Baithak Café and Dukan Shop",
+     "seats": 20,
+     "note": ""
+    }
+   ]
+  },
+  {
+   "slug": "radiology",
+   "title": "Radiology Building",
+   "points": [
+    8
+   ],
+   "cat": "workshop",
+   "color": "#0F8A6A",
+   "gate": "Gate # 03",
+   "howto": "Enter from Gate # 03 · New Radiology Building, 1st Floor",
+   "floors": [
+    "1st Floor"
+   ],
+   "note": "",
+   "gmaps": "",
+   "rooms": [
+    {
+     "name": "Radiology Tutorial Room",
+     "floor": "1st Floor",
+     "gate": "Gate # 03",
+     "directions": "New Radiology Building, 1st Floor",
+     "seats": 50,
+     "note": ""
+    }
+   ]
+  },
+  {
+   "slug": "dental-opd",
+   "title": "Dental OPD",
+   "points": [
+    15
+   ],
+   "cat": "workshop",
+   "color": "#0F8A6A",
+   "gate": "Gate # 02",
+   "howto": "Enter from Gate # 02 · Emergency Drop Line Area, Block J, Adjacent to Café Sukoon, Dental OPD",
+   "floors": [
+    "1st Floor"
+   ],
+   "note": "",
+   "gmaps": "",
+   "rooms": [
+    {
+     "name": "Dental OPD Conference Room",
+     "floor": "1st Floor",
+     "gate": "Gate # 02",
+     "directions": "Emergency Drop Line Area, Block J, Adjacent to Café Sukoon, Dental OPD",
+     "seats": 15,
+     "note": ""
+    },
+    {
+     "name": "Oncology Tutorial Room No. 6",
+     "floor": "1st Floor",
+     "gate": "Gate # 02",
+     "directions": "Dental OPD",
+     "seats": 10,
+     "note": "Meeting room only"
+    }
+   ]
+  },
+  {
+   "slug": "building-k",
+   "title": "Building K – Orthopaedic & Plastic Surgery",
+   "points": [
+    17
+   ],
+   "cat": "workshop",
+   "color": "#0F8A6A",
+   "gate": "Gate # 02",
+   "howto": "Enter from Gate # 02 · At Building K entrance and at Ortho entrance First floor",
+   "floors": [
+    "1st Floor"
+   ],
+   "note": "",
+   "gmaps": "https://www.google.com/maps/search/?api=1&query=24.8910123,67.0672090",
+   "rooms": [
+    {
+     "name": "Orthopaedic Ward – AZ Rehman Conference Room",
+     "floor": "1st Floor",
+     "gate": "Gate # 02",
+     "directions": "At Building K entrance and at Ortho entrance First floor",
+     "seats": 25,
+     "note": ""
+    },
+    {
+     "name": "Plastic Surgery Conference Room",
+     "floor": "1st Floor",
+     "gate": "Gate # 02",
+     "directions": "At Building K entrance and at Ortho entrance First floor",
+     "seats": 20,
+     "note": ""
+    }
+   ]
+  },
+  {
+   "slug": "hr",
+   "title": "HR Conference Room",
+   "points": [
+    16
+   ],
+   "cat": "workshop",
+   "color": "#0F8A6A",
+   "gate": "Gate # 03",
+   "howto": "Enter from Gate # 03 · Backside of Admin Building, Block C, Near Babar Canteen",
+   "floors": [
+    "Ground Floor"
+   ],
+   "note": "",
+   "gmaps": "",
+   "rooms": [
+    {
+     "name": "HR Conference Room",
+     "floor": "Ground Floor",
+     "gate": "Gate # 03",
+     "directions": "Backside of Admin Building, Block C, Near Babar Canteen",
+     "seats": 15,
+     "note": ""
+    }
+   ]
+  },
+  {
+   "slug": "exhibition",
+   "title": "Exhibition Area",
+   "points": [
+    6
+   ],
+   "cat": "exhibit",
+   "color": "#E07A1F",
+   "gate": "Gate # 01",
+   "howto": "Medical equipment and scientific exhibition stalls.",
+   "floors": [],
+   "note": "Medical equipment and scientific exhibition stalls.",
+   "gmaps": "",
+   "rooms": []
+  },
+  {
+   "slug": "lunch",
+   "title": "Lunch Area",
+   "points": [
+    4
+   ],
+   "cat": "exhibit",
+   "color": "#E07A1F",
+   "gate": "Gate # 01",
+   "howto": "Lunch for registered participants, beside the Convention Centre.",
+   "floors": [],
+   "note": "Lunch for registered participants, beside the Convention Centre.",
+   "gmaps": "",
+   "rooms": []
+  },
+  {
+   "slug": "book-fair",
+   "title": "Book Fair",
+   "points": [
+    5
+   ],
+   "cat": "exhibit",
+   "color": "#E07A1F",
+   "gate": "Gate # 01",
+   "howto": "Book Fair, beside the Convention Centre.",
+   "floors": [],
+   "note": "Book Fair, beside the Convention Centre.",
+   "gmaps": "",
+   "rooms": []
+  },
+  {
+   "slug": "masjid",
+   "title": "Masjid",
+   "points": [
+    10
+   ],
+   "cat": "facility",
+   "color": "#6B7280",
+   "gate": "Gate # 02",
+   "howto": "Masjid for prayers.",
+   "floors": [],
+   "note": "Masjid for prayers.",
+   "gmaps": "",
+   "rooms": []
+  },
+  {
+   "slug": "parking",
+   "title": "Parking Plaza",
+   "points": [
+    11
+   ],
+   "cat": "facility",
+   "color": "#6B7280",
+   "gate": "Gate # 03",
+   "howto": "Multi-storey visitor parking.",
+   "floors": [],
+   "note": "Multi-storey visitor parking.",
+   "gmaps": "",
+   "rooms": []
+  }
+ ],
+ "gates": [
+  {
+   "name": "Gate # 01",
+   "sub": "Entrance",
+   "gmaps": "https://www.google.com/maps/search/?api=1&query=24.889472,67.066358"
+  },
+  {
+   "name": "Gate # 02",
+   "sub": "Entrance / Exit",
+   "gmaps": "https://www.google.com/maps/search/?api=1&query=24.889697,67.067673"
+  },
+  {
+   "name": "Gate # 03",
+   "sub": "Entrance / Exit",
+   "gmaps": "https://www.google.com/maps/search/?api=1&query=24.890301,67.070988"
+  }
+ ],
+ "cats": {
+  "reg": {
+   "color": "#D62839",
+   "label": "Registration"
+  },
+  "session": {
+   "color": "#1F5FAD",
+   "label": "Scientific sessions"
+  },
+  "workshop": {
+   "color": "#0F8A6A",
+   "label": "Workshop venues"
+  },
+  "exhibit": {
+   "color": "#E07A1F",
+   "label": "Exhibition, lunch & book fair"
+  },
+  "facility": {
+   "color": "#6B7280",
+   "label": "Facilities"
+  }
+ }
+}

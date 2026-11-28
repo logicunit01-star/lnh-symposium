@@ -87,7 +87,7 @@ export const MANUAL: ManualChapter[] = [
           ["One theme. Three frontiers.", "Three icons with their names (AI, Robotics, Digitization by default). Event settings → Themes section: name 1 to 3, heading, small line above and text."],
           ["Pre-symposium workshops", "Short introduction and the button to the workshop catalogue (\"Workshops: coming soon\" until workshops are live)."],
           ["At a glance", "Heading \"Three Days of Insights & Innovation\" and Explore the Agenda. The three day cards (Day 1 to 3 themes and sessions) appear only when the agenda is live."],
-          ["Teaser and gallery", "The first YouTube video in Event settings → Homepage teaser videos, and the previous symposium gallery link."],
+          ["Teaser and gallery", "The first YouTube video in Event settings → Homepage teaser videos, and the previous symposium gallery link with the 8th symposium photo as its thumbnail (a thumbnail URL in Event settings replaces the photo)."],
           ["Speakers", "Shown only when \"Speakers are live\" is ticked."],
           ["Footer", "Contact details, social links (Facebook, Instagram, LinkedIn, YouTube, X, WhatsApp), the venue map with venue chips, and the Logic Unit credit."],
         ],
@@ -101,7 +101,7 @@ export const MANUAL: ManualChapter[] = [
           ["About", "\"About the 9th LNH Symposium\" with the theme line and the symposium description."],
           ["Organizing Committee", "Committee members by committee. Managed in Speakers & Committee."],
           ["Awards", "The five symposium awards with their icons."],
-          ["Venue Map", "Guide map of the symposium venues with numbered pins. Choose a pin or a venue tab for its details and, once the programme is released, the sessions held there each day. The venue chips in the footer open the map with that venue selected."],
+          ["Venue Map", "The campus map approved by LNH: 17 numbered venues (registration, session halls, workshop venues, exhibition, lunch, book fair, facilities). A venue button or pin zooms the map to that building and shows its rooms, floors, nearest gate and Google Maps directions; once the programme is released, also the sessions held there each day. Links like /venues?v=building-k open a venue directly; the footer chips use them. The map and room list are fixed in the code (changes go to Logic Unit)."],
           ["Contact", "Enquiry form; messages arrive in Enquiries."],
           ["Search", "Searches sessions, workshops (also by workshop ID, e.g. WS-0003), speakers and halls."],
         ],
@@ -213,7 +213,7 @@ export const MANUAL: ManualChapter[] = [
       {
         id: "reg-list", title: "Registrations list", perm: "registrations", where: "Registrations",
         summary: "Every registration with search (name, email, phone, registration number), status and category filters.",
-        steps: ["Type in the search box and choose a status or category; press Filter.", "Open a row for the full record.", "Export CSV downloads all registrations with their sessions and workshop IDs (roles with export rights)."],
+        steps: ["Type in the search box and choose a status or category; press Filter.", "Open a row for the full record.", "Export CSV or Export Excel downloads all registrations with their sessions and workshop IDs (roles with export rights)."],
         keywords: "registrations list search filter status category export csv excel",
       },
       {
@@ -282,10 +282,10 @@ export const MANUAL: ManualChapter[] = [
         steps: [
           "Each workshop shows its ID (WS-0001), date and time, venue, registered and capacity, and status.",
           "Low-fill alert: a workshop under the fill threshold close to its date. Co-Chairs decide: run, merge, cancel or extend the marketing push.",
-          "Export PDF downloads the workshops in the current filter, with totals.",
+          "Export PDF or Export Excel downloads the workshops in the current filter, with totals; the Excel file also has the committee note or reason for rejection.",
         ],
         tips: ["Department staff see only their department's workshops."],
-        keywords: "workshop dashboard kpi seat target fill income low fill alert decision export pdf filter",
+        keywords: "workshop dashboard kpi seat target fill income low fill alert decision export pdf excel xlsx filter",
       },
       {
         id: "wp-ids", title: "Workshop IDs (WS-0001)",
@@ -310,7 +310,7 @@ export const MANUAL: ManualChapter[] = [
       },
       {
         id: "wp-approvals", title: "Approvals queue", perm: "workshops.review", where: "Workshop Programme → Approvals",
-        summary: "Requests oldest first. Mark Under review, Approve or Reject (a reason is required). Approving publishes the workshop to the catalogue, locks its core fields and generates the flyer for Marketing.",
+        summary: "Requests oldest first. Mark Under review, Approve or Reject (a reason is required; the department sees it as Rejected with the reason). Approving publishes the workshop to the catalogue, locks its core fields and generates the flyer for Marketing.",
         tips: ["Only the WP Committee Co-Chairs (and Super Admin) approve or reject; members can mark under review and edit unlocked requests."],
         keywords: "approve reject review queue lock publish",
       },
@@ -319,17 +319,18 @@ export const MANUAL: ManualChapter[] = [
         summary: "Everything about one workshop: status, flyer status, schedule, director, people and equipment, waiting list, registrations, campus map and the request history.",
         fields: [
           ["Edit", "Change the request (logged in the history). Decided requests can be changed only by the committee."],
-          ["Details PDF", "The full workshop record as a PDF."],
+          ["Details PDF / Details Excel", "The full workshop record as a PDF or an Excel workbook (details, equipment and history)."],
+          ["Rejected", "A red banner shows the reason, the date and who decided. The request is closed; to revise it, a Co-Chair unlocks it for revision. The reason also shows in the matrix, on the department home and in the PDF and Excel."],
           ["Flyer PDF / preview", "The flyer on the official template."],
           ["Participants", "The participant list with attendance and feedback."],
           ["Waitlist", "Email the next people when seats become free."],
         ],
-        keywords: "workshop details pdf flyer participants waitlist history edit",
+        keywords: "workshop details pdf excel xlsx rejected reason flyer participants waitlist history edit",
       },
       {
         id: "wp-daily", title: "Daily requirements", perm: "workshops", where: "Workshop Programme → Daily",
-        summary: "One consolidated sheet per day for the Duty Officer, Skill Lab and stores: workshops, rooms, times, people and equipment. Pick a day, or enter From and To dates for a range: each workshop day in it gets its own sheet (its own printed page), with totals for the range on top.",
-        keywords: "daily requirements sheet duty officer skill lab stores equipment date range from to print",
+        summary: "One consolidated sheet per day for the Duty Officer, Skill Lab and stores: workshops, rooms, times, people and equipment. Pick a day, or enter From and To dates for a range: each workshop day in it gets its own sheet (its own printed page), with totals for the range on top. Excel downloads the same day or range (summary, rooms and timings, equipment).",
+        keywords: "daily requirements sheet duty officer skill lab stores equipment date range from to print excel xlsx",
       },
       {
         id: "venues", title: "Venues & Map", perm: "venues", where: "Venues & Map",
@@ -438,7 +439,7 @@ export const MANUAL: ManualChapter[] = [
       },
       {
         id: "feedback", title: "Live feedback", perm: "feedback", where: "Live Feedback",
-        summary: "Real-time results of QR feedback across all sessions and workshops, and the symposium-as-a-whole feedback. Refreshes every 10 seconds; Export CSV downloads all answers.",
+        summary: "Real-time results of QR feedback across all sessions and workshops, and the symposium-as-a-whole feedback. Refreshes every 10 seconds; Export CSV or Export Excel downloads all answers.",
         keywords: "feedback live results ratings export",
       },
     ],
@@ -559,7 +560,7 @@ export const MANUAL: ManualChapter[] = [
           ["Themes section: name 1-3", "The \"One theme. Three frontiers.\" names (AI, Robotics, Digitization by default), independent of the day themes."],
           ["Themes / Programme section headings", "Small line above, heading and highlighted part; text under the themes heading."],
           ["Homepage ticker", "One message per line."],
-          ["Previous symposium gallery link and thumbnail", "The gallery card."],
+          ["Previous symposium gallery link and thumbnail", "The gallery card. Leave the thumbnail URL empty to use the built-in 8th symposium photo."],
           ["Agenda is live", "The Agenda page, the homepage day cards and View Agenda; otherwise \"Coming soon\"."],
           ["Pre-symposium workshops are live", "The Workshops pages and workshop tickets; otherwise \"Coming soon\"."],
           ["E-certificates are available", "The E-certificates page; otherwise \"Coming soon\"."],
@@ -585,8 +586,8 @@ export const MANUAL: ManualChapter[] = [
       },
       {
         id: "catering", title: "Catering headcounts", perm: "catering", where: "Catering Headcounts",
-        summary: "Read-only figures for the Food department, updating live as people register. Print with the Print button.",
-        keywords: "catering food headcount banquet print",
+        summary: "Read-only figures for the Food department, updating live as people register. Print with the Print button, or download them with Excel.",
+        keywords: "catering food headcount banquet print excel xlsx",
       },
       {
         id: "users", title: "Users & roles", perm: "users", where: "Users & Roles",

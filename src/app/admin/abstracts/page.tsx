@@ -40,6 +40,7 @@ export default async function Abstracts({ searchParams }: { searchParams: { q?: 
         actions={<>
           {can(u, "venues") && <Link href="/admin/venues" className="a-btn-ghost">Venue master</Link>}
           <a href="/api/admin/export/abstracts" className="a-btn-ghost">Export CSV</a>
+          <a href="/api/admin/export/abstracts?format=xlsx" className="a-btn-ghost">Export Excel</a>
           <Link href="/abstracts/book?preview=1" className="a-btn-ghost">e-Abstract book</Link>
           {can(u, "abstracts.review") && unnotified > 0 && <form action={notifyDecisions}><button className="a-btn-ghost" title={job ? `Scheduled for ${fmtDateTime(job.runAt)}` : undefined}>Email {unnotified} decision{unnotified > 1 ? "s" : ""} now</button></form>}
         </>} />
