@@ -409,13 +409,14 @@ export const MANUAL: ManualChapter[] = [
         id: "sci-programme", title: "Scientific programme", perm: "programme", where: "Scientific Programme",
         summary: "All department session proposals with slot and venue allotment and clash checks.",
         steps: [
+          "Search by title, department, chair, speaker, topic or venue, and filter by status, department, session type, allotted or not, and changes after approval; press Filter. Matching sessions are listed on top and the day grid shows only them. Clear shows everything again.",
           "Open a session; allot the day and time slot and the hall (clashes are refused).",
           "Approve (SC Chair or Super Admin): the department is told and the session flyer goes to the HOD.",
           "Release programme: approved sessions appear on the public Agenda and Scientific Sessions pages.",
           "New session: enter a session on behalf of a department, or set up the plenary and debate sessions.",
         ],
         tips: ["Agenda lock shows whether departments can still edit (Department agenda deadline in Event settings)."],
-        keywords: "scientific programme allot slot hall approve release plenary debate clash",
+        keywords: "scientific programme allot slot hall approve release plenary debate clash search filter",
       },
       {
         id: "agenda-templates", title: "Agenda templates", perm: "settings", where: "Event settings → Agenda template",
@@ -434,8 +435,8 @@ export const MANUAL: ManualChapter[] = [
       },
       {
         id: "sessions", title: "Sessions & Programme", perm: "sessions", where: "Sessions & Programme",
-        summary: "Every session and workshop with its own dashboard: participants, attendance, live feedback and the feedback QR poster. New session is for keynotes, plenaries, ceremonies and breaks; workshops come from Form A and department sessions from the Scientific Programme.",
-        keywords: "sessions dashboard keynote ceremony break participants attendance qr poster",
+        summary: "Every session and workshop (search by title, department, hall, workshop ID or director; filter by type, date, status and ticketed or open; sort by time, title, registrations or feedback) with its own dashboard: participants, attendance, live feedback and the feedback QR poster. New session is for keynotes, plenaries, ceremonies and breaks; workshops come from Form A and department sessions from the Scientific Programme.",
+        keywords: "sessions search filter sort dashboard keynote ceremony break participants attendance qr poster",
       },
       {
         id: "feedback", title: "Live feedback", perm: "feedback", where: "Live Feedback",
