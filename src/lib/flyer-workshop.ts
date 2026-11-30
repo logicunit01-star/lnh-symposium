@@ -1,36 +1,38 @@
 import "server-only";
-import { PDFDocument, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
+import { PDFDocument, rgb, type PDFFont, type RGB } from "pdf-lib";
 import QRCode from "qrcode";
 import fontkit from "@pdf-lib/fontkit";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { appUrl, fmtDate, fmtTime24 } from "./utils";
+import { appUrl, fmtTime24 } from "./utils";
 
 /**
- * Pre-symposium workshop e-flyer on LNH's design of 27 Nov 2026 ("E Flyer-Workshop-Edited-27-11-2026"), confirmed by Hamza on 30 Nov 2026:
- * - every approved workshop gets this flyer, generated from its Form A record (1080 x 1350 pt, DM Sans, fonts embedded in full = editable text)
- * - Workshop Highlights = educational objectives (one bullet per line); Who Should Attend = target audience (comma-separated, one bullet each)
+ * Pre-symposium workshop e-flyer, final template (approved 30 Nov 2026): the light "E" design (header with logo, 9th LNH Symposium,
+ * dates and theme; white card with pills, title, facts with icons, QR card with the workshop ID; Workshop Highlights; Who Should Attend;
+ * organising person and organizing department; faculty cards; campus scene; contact footer), generated from the Form A record.
+ * Content rules from LNH (Hamza, 30 Nov 2026), unchanged:
+ * - Workshop Highlights = educational objectives, one per line; Who Should Attend = target audience, comma-separated, one bullet each
  * - Workshop Director with degrees; up to 8 facilitators, each with an optional affiliation (at most 70 words)
  * - no theme week, category or seats left; the theme tagline and the footer (email, phone, website) stay
- * - multi-day dates read "14th - 15th Jan, 2027"; the venue prints the room once ("Pathology Tutorial Room, Medical College")
- * - only the organizing department (bottom right)
- * Long content shrinks step by step to fit; if 8 long affiliations still do not fit, their last lines are shortened with "...".
+ * - dates "1st Jan, 2027" / "14th - 15th Jan, 2027"; the venue prints the room once ("Hall E, College of Nursing")
+ * - only the organizing department
+ * Drawn on a 1280 x 1600 grid and scaled to 1080 x 1350 pt (DM Sans and Poppins embedded in full, so the text stays editable).
+ * Long content steps down in size; when it still does not fit, the last lines are shortened with "...".
  */
 export type WorkshopFlyer = {
   slug: string; title: string; department: string | null; format: string | null; mode?: string | null; organiser?: string | null;
-  startsAt: Date; endsAt: Date; days?: number; venueName: string | null; building: string | null;
+  startsAt: Date; endsAt: Date; days?: number; venueName: string | null; building: string | null; workshopNo?: string | null;
   capacity: number | null; fee: number; leadFaculty: string | null; facultyDegrees: string | null;
   objectives?: string | null; targetAudience?: string | null; facilitators: { name: string; affiliation?: string | null }[];
 };
-type Ev = { name: string; mainTheme: string; contactEmail: string; contactPhone: string };
+type Ev = { name: string; mainTheme: string; contactEmail: string; contactPhone: string; eventDays?: string[] };
 
 const DIR = path.join(process.cwd(), "assets", "flyer");
-const FILES = ["DMSans_400Regular.ttf", "DMSans_500Medium.ttf", "DMSans_700Bold.ttf", "DMSans_900Black.ttf", "DMSans_300Light.ttf",
-  "lnh-logo-stacked.png", "symposium-title-dates.pdf", "campus-scene.png", "icon-date.png", "icon-time.png", "icon-highlights.png", "icon-attend.png", "icon-experts.png"] as const;
+const FILES = ["DMSans_300Light.ttf", "DMSans_400Regular.ttf", "DMSans_500Medium.ttf", "DMSans_700Bold.ttf", "Poppins-Bold.ttf",
+  "lnh-logo.png", "symposium-title.pdf", "campus-scene.png"] as const;
 let assets: Promise<Record<string, Buffer>> | null = null;
 const load = () => (assets ??= Promise.all(FILES.map((n) => readFile(path.join(DIR, n)))).then((b) => Object.fromEntries(FILES.map((n, i) => [n, b[i]])))
   .catch((e) => { assets = null; throw e; }));
-
 const hex = (h: string) => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
 /** text the embedded fonts can draw: control characters removed, odd spaces normalised */
 const clean = (v: unknown) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/[  -​ ]/g, " ").replace(/\s+/g, " ").trim();
@@ -80,250 +82,248 @@ const ellipsize = (line: string, font: PDFFont, size: number, max: number) => {
   return `${s}...`;
 };
 
+
+const WEEKDAY = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Karachi", weekday: "long" }).format(d);
+// line icons (24 x 24, stroked), as in the template
+const ICONS: Record<string, string[]> = {
+  date: ["M5 5 H19 Q21 5 21 7 V19 Q21 21 19 21 H5 Q3 21 3 19 V7 Q3 5 5 5 Z", "M3 10 H21", "M8 3 V7", "M16 3 V7"],
+  time: ["M21 12 A9 9 0 1 1 3 12 A9 9 0 1 1 21 12 Z", "M12 7 V12 L15 14"],
+  venue: ["M12 21 C12 21 5 14.8 5 9.5 A7 7 0 0 1 19 9.5 C19 14.8 12 21 12 21 Z", "M14.5 9.5 A2.5 2.5 0 1 1 9.5 9.5 A2.5 2.5 0 1 1 14.5 9.5 Z"],
+  fee: ["M4.5 6 H19.5 Q21.5 6 21.5 8 V16 Q21.5 18 19.5 18 H4.5 Q2.5 18 2.5 16 V8 Q2.5 6 4.5 6 Z", "M14.6 12 A2.6 2.6 0 1 1 9.4 12 A2.6 2.6 0 1 1 14.6 12 Z", "M6 9.5 V14.5", "M18 9.5 V14.5"],
+  format: ["M14.7 6.3 A4 4 0 0 0 9.3 11.7 L3 18 L6 21 L12.3 14.7 A4 4 0 0 0 17.7 9.3 L15.1 11.9 L12.7 11.3 L12.1 8.9 Z"],
+  seats: ["M12.2 8 A3.2 3.2 0 1 1 5.8 8 A3.2 3.2 0 1 1 12.2 8 Z", "M3 20 C3 16.7 5.7 14 9 14 C12.3 14 15 16.7 15 20", "M19.5 9 A2.5 2.5 0 1 1 14.5 9 A2.5 2.5 0 1 1 19.5 9 Z", "M16 14.2 C18.9 14.3 21 16.8 21 20"],
+};
+
 export async function workshopFlyerPdf(w: WorkshopFlyer, ev: Ev) {
   const A = await load();
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
   doc.setTitle(`${clean(w.title)} - flyer`); doc.setAuthor("Liaquat National Hospital"); doc.setSubject(ev.name); doc.setCreator("9th LNH Symposium portal");
-  const W = 1080, H = 1350;
+  const W = 1280, H = 1600; // drawn on the template's grid, scaled to 1080 x 1350 at the end
   const page = doc.addPage([W, H]);
-  const [reg, med, bold, black, light] = await Promise.all(["DMSans_400Regular.ttf", "DMSans_500Medium.ttf", "DMSans_700Bold.ttf", "DMSans_900Black.ttf", "DMSans_300Light.ttf"]
+  const [light, reg, med, bold, pop] = await Promise.all(["DMSans_300Light.ttf", "DMSans_400Regular.ttf", "DMSans_500Medium.ttf", "DMSans_700Bold.ttf", "Poppins-Bold.ttf"]
     .map((f) => doc.embedFont(A[f], { subset: false })));
-  const INK = hex("#111111"), NAVY = hex("#232667"), CYAN = hex("#00B3D4"), BLUE = hex("#0079B8"), DIR_BLUE = hex("#007CBA"), WHITE = rgb(1, 1, 1);
-  const Y = (top: number) => H - top; // design coordinates are measured from the top
-  const text = (t: string, x: number, baseline: number, size: number, font: PDFFont, color: RGB = INK) => page.drawText(t, { x, y: Y(baseline), size, font, color });
-  const centre = (t: string, cx: number, baseline: number, size: number, font: PDFFont, color: RGB = INK) => text(t, cx - font.widthOfTextAtSize(t, size) / 2, baseline, size, font, color);
-  const fitSize = (t: string, font: PDFFont, size: number, min: number, max: number) => { let z = size; while (z > min && font.widthOfTextAtSize(t, z) > max) z -= 0.5; return z; };
-  const rrect = (x: number, top: number, wd: number, ht: number, r: [number, number, number, number], o: { color?: RGB; borderColor?: RGB; borderWidth?: number; opacity?: number }) => {
-    const [tl, tr, br, bl] = r; // corner radii
-    page.drawSvgPath(`M ${tl} 0 H ${wd - tr} Q ${wd} 0 ${wd} ${tr} V ${ht - br} Q ${wd} ${ht} ${wd - br} ${ht} H ${bl} Q 0 ${ht} 0 ${ht - bl} V ${tl} Q 0 0 ${tl} 0 Z`, { x, y: Y(top), ...o });
+  const NAVY = hex("#232667"), RED = hex("#B72025"), BLUE = hex("#0089BF"), CYAN = hex("#00B8D7"), GREY = hex("#5C6B8C"), BODY = hex("#2A3557"), LINE = hex("#DCE6F0"), WHITE = rgb(1, 1, 1);
+  const Y = (top: number) => H - top;
+  const tw = (t: string, f: PDFFont, z: number, tr = 0) => f.widthOfTextAtSize(t, z) + Math.max(0, t.length - 1) * tr;
+  const text = (t: string, x: number, base: number, z: number, f: PDFFont, color: RGB = NAVY, tr = 0) => {
+    if (!tr) { page.drawText(t, { x, y: Y(base), size: z, font: f, color }); return; }
+    let cx = x; for (const c of t) { page.drawText(c, { x: cx, y: Y(base), size: z, font: f, color }); cx += f.widthOfTextAtSize(c, z) + tr; }
   };
-  const img = async (name: string) => doc.embedPng(A[name]);
+  const centre = (t: string, cx: number, base: number, z: number, f: PDFFont, color: RGB = NAVY, tr = 0) => text(t, cx - tw(t, f, z, tr) / 2, base, z, f, color, tr);
+  const runsW = (runs: [string, boolean][], f: PDFFont, z: number) => runs.reduce((a, [t, sup]) => a + f.widthOfTextAtSize(t, sup ? z * 0.56 : z), 0);
+  const drawRuns = (runs: [string, boolean][], x: number, base: number, z: number, f: PDFFont, color: RGB = NAVY) => {
+    let cx = x; for (const [t, sup] of runs) { const zz = sup ? z * 0.56 : z; text(t, cx, sup ? base - z * 0.4 : base, zz, f, color); cx += f.widthOfTextAtSize(t, zz); }
+  };
+  const rr = (x: number, top: number, wd: number, ht: number, r: number, o: { color?: RGB; borderColor?: RGB; borderWidth?: number; opacity?: number }) => {
+    r = Math.min(r, ht / 2, wd / 2);
+    page.drawSvgPath(`M ${r} 0 H ${wd - r} Q ${wd} 0 ${wd} ${r} V ${ht - r} Q ${wd} ${ht} ${wd - r} ${ht} H ${r} Q 0 ${ht} 0 ${ht - r} V ${r} Q 0 0 ${r} 0 Z`, { x, y: Y(top), ...o });
+  };
+  const fit = (t: string, f: PDFFont, z: number, min: number, max: number, tr = 0) => { let s = z; while (s > min && tw(t, f, s, tr) > max) s -= 0.5; return s; };
+  const icon = (name: string, x: number, top: number) => {
+    rr(x, top, 40, 40, 11, { color: hex("#EAF4FB") });
+    for (const d of ICONS[name]) page.drawSvgPath(d, { x: x + 9.5, y: Y(top + 9.5), scale: 21 / 24, borderColor: BLUE, borderWidth: 1.9 * 24 / 21, borderLineCap: 1 as never });
+  };
 
-  // ---------- background: white to sky blue, as on the PSD ----------
-  const stops: [number, number[]][] = [[0, [251, 253, 252]], [0.45, [248, 250, 251]], [0.62, [240, 244, 248]], [0.8, [190, 216, 232]], [1, [151, 193, 218]]];
+  // ---------- background (white to sky blue) and the campus scene (behind the card) ----------
+  const stops: [number, number[]][] = [[0, [248, 251, 253]], [0.4, [244, 248, 251]], [0.62, [233, 242, 248]], [0.82, [188, 215, 233]], [1, [165, 201, 223]]];
   const colAt = (t: number) => { let i = 0; while (i < stops.length - 2 && t > stops[i + 1][0]) i++; const [t0, c0] = stops[i], [t1, c1] = stops[i + 1]; const k = (t - t0) / (t1 - t0); return rgb(...(c0.map((c, j) => (c + (c1[j] - c) * k) / 255) as [number, number, number])); };
-  for (let i = 0; i < 170; i++) page.drawRectangle({ x: 0, y: H - (i + 1) * (H / 170), width: W, height: H / 170 + 0.8, color: colAt(i / 169) });
+  for (let i = 0; i < 200; i++) page.drawRectangle({ x: 0, y: H - (i + 1) * (H / 200), width: W, height: H / 200 + 0.8, color: colAt(i / 199) });
+  const scene = await doc.embedPng(A["campus-scene.png"]);
+  const sw = 640, sh = sw * scene.height / scene.width;
+  page.drawImage(scene, { x: (W - sw) / 2, y: 86, width: sw, height: sh });
 
-  // ---------- header: LNH logo (left), 9th LNH Symposium with dates (right), theme tagline ----------
-  const logo = await img("lnh-logo-stacked.png");
-  page.drawImage(logo, { x: 38, y: Y(54 + 111), width: 143, height: 111 });
-  const [titleArt] = await doc.embedPdf(A["symposium-title-dates.pdf"]);
-  const taW = 398, taH = taW * titleArt.height / titleArt.width;
-  page.drawPage(titleArt, { x: 644, y: Y(66 + taH), width: taW, height: taH });
-  // tagline kept (LNH 30 Nov 2026): right-aligned under the dates
+  // ---------- header: LNH logo, 9th LNH Symposium, dates, theme tagline ----------
+  const logo = await doc.embedPng(A["lnh-logo.png"]);
+  const lw = 432, lh = lw * logo.height / logo.width;
+  page.drawImage(logo, { x: (W - lw) / 2, y: Y(30 + lh), width: lw, height: lh });
+  const [titleArt] = await doc.embedPdf(A["symposium-title.pdf"]);
+  const taW = 516, taH = taW * titleArt.height / titleArt.width, taTop = 30 + lh + 12;
+  page.drawPage(titleArt, { x: (W - taW) / 2, y: Y(taTop + taH), width: taW, height: taH });
+  const days = (ev.eventDays?.length ? ev.eventDays : ["2027-01-29", "2027-01-30", "2027-01-31"]).map((d) => pkParts(new Date(`${d}T12:00:00+05:00`)));
+  const dRuns: [string, boolean][] = [];
+  days.forEach((d, i) => dRuns.push([String(d.day), false], [ord(d.day), true], [i === days.length - 1 ? ", " : i === days.length - 2 ? " & " : ", ", false]));
+  const last = days[days.length - 1];
+  dRuns.push([`${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][last.m - 1]} ${last.y}`, false]);
+  const dBase = taTop + taH + 30;
+  drawRuns(dRuns, (W - runsW(dRuns, reg, 25)) / 2, dBase, 25, reg);
   const [themeA, themeB] = ev.mainTheme.includes(":") ? ev.mainTheme.split(/:\s*/) : [ev.mainTheme, ""];
   const conv = (themeB ?? "").match(/^(Convergence of)\s+(.*)$/i);
-  const tag1 = clean(conv ? `${themeA}: ${conv[1]}` : `${themeA}${themeB ? ":" : ""}`), tag2 = clean(conv ? conv[2] : themeB).toUpperCase();
-  const right = 1042;
-  const t1s = fitSize(tag1, light, 15, 11, 520);
-  text(tag1, right - light.widthOfTextAtSize(tag1, t1s), 66 + taH + 24, t1s, light, NAVY);
-  if (tag2) {
-    const tr = 1.6, t2s = fitSize(tag2, med, 15, 11, 480), w2 = [...tag2].reduce((a, c) => a + med.widthOfTextAtSize(c, t2s) + tr, -tr);
-    let x = right - w2;
-    for (const c of tag2) { text(c, x, 66 + taH + 44, t2s, med, NAVY); x += med.widthOfTextAtSize(c, t2s) + tr; }
-  }
+  centre(clean(conv ? `${themeA}: ${conv[1]}` : `${themeA}${themeB ? ":" : ""}`), W / 2, dBase + 36, 18, light);
+  const caps = clean(conv ? conv[2] : themeB).toUpperCase();
+  if (caps) centre(caps, W / 2, dBase + 63, fit(caps, med, 18.5, 13, 900, 3.2), med, NAVY, 3.2);
 
-  // ---------- "Pre-Symposium Workshop" ----------
-  let top = 66 + taH + 58; // ≈ 207
-  centre("Pre-Symposium Workshop", W / 2, top + 40, 46, reg);
-  top += 60; // ≈ 267
+  // ---------- card content is laid out first (heights), then drawn ----------
+  const cardX = 70, cardW = 1140, cardTop = 312, inL = cardX + 39, inR = cardX + cardW - 39; // 109 .. 1171
+  const leftW = 800, qrX = inR - 236;
 
-  // ---------- title in the cyan-to-blue box ----------
-  const boxX = 150, boxW = 780;
-  // like the design: a break after a colon when both parts fit, otherwise lines of even length
-  const balanced = (t: string, z: number, max: number) => {
-    const c = clean(t), colon = c.indexOf(": ");
-    if (colon > 0) { const a = c.slice(0, colon + 1), b = c.slice(colon + 2); if (med.widthOfTextAtSize(a, z) <= max && med.widthOfTextAtSize(b, z) <= max) return [a, b]; }
-    const greedy = wrapLines(c, med, z, max);
-    if (greedy.length < 2) return greedy;
-    let lo = max * 0.5, hi = max; // narrowest width that keeps the same number of lines
-    for (let k = 0; k < 14; k++) { const mid = (lo + hi) / 2; if (wrapLines(c, med, z, mid).length > greedy.length) lo = mid; else hi = mid; }
-    return wrapLines(c, med, z, hi);
-  };
-  let ts = 30, tl = balanced(w.title, ts, boxW - 60);
-  while (tl.length > 2 && ts > 24) { ts -= 1; tl = balanced(w.title, ts, boxW - 60); }
-  if (tl.length > 3) tl = [...tl.slice(0, 2), ellipsize(tl.slice(2).join(" "), med, ts, boxW - 60)];
-  const lh = ts * 1.12, boxH = Math.max(81, Math.round(tl.length * lh + 22));
-  // vertical gradient #01B4D4 → #0081BB: rounded caps in the end colours, flat bands between them
-  const g0 = [1, 180, 212], g1 = [0, 129, 187], rad = 12, bands = 30;
-  const mix = (k: number) => rgb(...(g0.map((v, j) => (v + (g1[j] - v) * k) / 255) as [number, number, number]));
-  rrect(boxX, top, boxW, rad * 2, [rad, rad, 0, 0], { color: mix(0) });
-  rrect(boxX, top + boxH - rad * 2, boxW, rad * 2, [0, 0, rad, rad], { color: mix(1) });
-  for (let i = 0; i < bands; i++) {
-    const y0 = rad + ((boxH - 2 * rad) / bands) * i;
-    page.drawRectangle({ x: boxX, y: Y(top + y0 + (boxH - 2 * rad) / bands + 0.6), width: boxW, height: (boxH - 2 * rad) / bands + 0.6, color: mix((y0 - rad) / (boxH - 2 * rad)) });
-  }
-  tl.forEach((l, i) => centre(l, W / 2, top + (boxH - tl.length * lh) / 2 + lh * (i + 0.78), ts, med, WHITE));
-  top += boxH + 20;
+  // pills: PRE-SYMPOSIUM WORKSHOP + format · mode
+  const modeLabel = { ONSITE: "On-site", ONLINE: "Online", HYBRID: "Hybrid" }[w.mode ?? "ONSITE"] ?? "On-site";
+  const pills: [string, "red" | "out"][] = [["PRE-SYMPOSIUM WORKSHOP", "red"], [[clean(w.format), modeLabel].filter(Boolean).join(" · ").toUpperCase(), "out"]];
 
-  // ---------- date and time with icons ----------
-  const dIcon = await img("icon-date.png"), tIcon = await img("icon-time.png");
-  const runs = flyerDate(w.startsAt, w.endsAt, w.days ?? 1);
-  let ds = 30; const runW = (z: number) => runs.reduce((a, [t, sup]) => a + med.widthOfTextAtSize(t, sup ? z * 0.55 : z), 0);
-  while (ds > 22 && runW(ds) > 400) ds -= 1;
-  const timeTxt = `${fmtTime24(w.startsAt)} - ${fmtTime24(w.endsAt)}${(w.days ?? 1) > 1 ? " daily" : ""}`;
-  const dGroup = 38 + runW(ds), tGroup = 42 + med.widthOfTextAtSize(timeTxt, ds);
-  const dX = 370 - dGroup / 2, tX = 715 - tGroup / 2, base = top + 30;
-  page.drawImage(dIcon, { x: dX, y: Y(base + 2), width: 30, height: 30 });
-  let x = dX + 38;
-  for (const [t, sup] of runs) { const z = sup ? ds * 0.55 : ds; text(t, x, sup ? base - ds * 0.38 : base, z, med); x += med.widthOfTextAtSize(t, z); }
-  page.drawImage(tIcon, { x: tX, y: Y(base + 3), width: 33, height: 33 });
-  text(timeTxt, tX + 42, base, ds, med);
-  top = base + 24;
+  // title: Poppins Bold 33, up to 3 lines (steps down to 26)
+  let ts = 33, tl = wrapLines(w.title, pop, ts, leftW - 10);
+  while (tl.length > 2 && ts > 26) { ts -= 1; tl = wrapLines(w.title, pop, ts, leftW - 10); }
+  if (tl.length > 3) tl = [...tl.slice(0, 2), ellipsize(tl.slice(2).join(" "), pop, ts, leftW - 10)];
+  const titleTop = cardTop + 30 + 38 + 22; // below the pills
+  const titleBottom = titleTop + tl.length * ts * 1.12;
+  const factsTop = titleBottom + 22 + 1.5 + 20;
 
-  // ---------- registration fee | venue ----------
-  const barX = 166, barW = 749, half = 374, barH = 58;
-  page.drawRectangle({ x: barX, y: Y(top + barH), width: half + 2, height: barH, color: CYAN });
-  page.drawRectangle({ x: barX + half, y: Y(top + barH), width: barW - half, height: barH, color: BLUE });
-  const feeTxt = w.fee > 0 ? `Registration Fee: Rs. ${w.fee.toLocaleString("en-US")}` : "Registration: Free";
-  const fz = fitSize(feeTxt, black, 16.5, 12, half - 30);
-  centre(feeTxt, barX + half / 2, top + barH / 2 + fz * 0.35, fz, black, WHITE);
-  const venue = w.mode === "ONLINE" ? "Online" : `${flyerVenue(w.venueName, w.building) || "To be announced"}${w.mode === "HYBRID" ? " (also online)" : ""}`;
-  const vMax = barW - half - 24;
-  let vz = 16.5, vl = wrapLines(`Venue: ${venue}`, black, vz, vMax);
-  while (vl.length > 2 && vz > 12) { vz -= 0.5; vl = wrapLines(`Venue: ${venue}`, black, vz, vMax); }
-  if (vl.length > 2) vl = [vl[0], ellipsize(vl.slice(1).join(" "), black, vz, vMax)];
-  vl.forEach((l, i) => text(l, barX + half + 12, top + barH / 2 + vz * 0.35 + (i - (vl.length - 1) / 2) * vz * 1.25, vz, black, WHITE));
-  top += barH;
-
-  // ---------- mode · format · organising person · seat cap ----------
-  const cols: [string, string, number][] = [
-    ["MODE", { ONSITE: "On-site", ONLINE: "Online", HYBRID: "Hybrid" }[w.mode ?? "ONSITE"] ?? "On-site", 306],
-    ["FORMAT", clean(w.format) || "-", 418],
-    ["ORGANISING PERSON", clean(w.organiser) || "-", 588],
-    ["SEAT CAP", w.capacity != null ? String(w.capacity) : "-", 763],
+  // facts: 3 columns x 2 rows
+  const multi = (w.days ?? 1) > 1;
+  const venue = w.mode === "ONLINE" ? "Online" : `${flyerVenue(w.venueName, w.building) || "To be announced"}`;
+  type Fact = { icon: string; label: string; value: string | [string, boolean][]; sub?: string };
+  const facts: Fact[] = [
+    { icon: "date", label: "DATE", value: flyerDate(w.startsAt, w.endsAt, w.days ?? 1), sub: multi ? `${w.days} full days` : WEEKDAY(w.startsAt) },
+    { icon: "time", label: "TIME", value: `${fmtTime24(w.startsAt)} - ${fmtTime24(w.endsAt)}`, sub: multi ? "Each day, Pakistan time" : "Pakistan time" },
+    { icon: "venue", label: "VENUE", value: venue, sub: w.mode === "HYBRID" ? "Also online" : w.mode === "ONLINE" ? "Link sent to participants" : undefined },
+    { icon: "fee", label: "REGISTRATION FEE", value: w.fee > 0 ? `Rs. ${w.fee.toLocaleString("en-US")}` : "Free" },
+    { icon: "format", label: "FORMAT · MODE", value: clean(w.format) || "-", sub: modeLabel },
+    { icon: "seats", label: "SEAT CAP", value: w.capacity != null ? String(w.capacity) : "-" },
   ];
-  cols.forEach(([l, v, cx]) => {
-    centre(l, cx, top + 34, 18, bold);
-    const vw = l === "ORGANISING PERSON" ? 230 : 120, z = fitSize(v, med, 18, 12, vw);
-    centre(z <= 12 && med.widthOfTextAtSize(v, z) > vw ? ellipsize(v, med, z, vw) : v, cx, top + 66, z, med);
-  });
-  top += 98;
+  const colX = [inL, inL + 269, inL + 539], valW = 205;
+  const factLines = facts.map((f) => (typeof f.value === "string" ? (() => { const l = wrapLines(f.value, bold, 20, valW); return l.length > 3 ? [l[0], l[1], ellipsize(l.slice(2).join(" "), bold, 20, valW)] : l; })() : null));
+  const factH = (i: number) => 18 + (factLines[i]?.length ?? 1) * 23 + (facts[i].sub ? 20 : 0);
+  const row1 = Math.max(factH(0), factH(1), factH(2)), row2 = Math.max(factH(3), factH(4), factH(5));
+  const factsBottom = factsTop + row1 + 26 + row2;
+  const qrTop = cardTop + 30 + 38 + 16, qrH = 284;
+  const rule2 = Math.max(factsBottom, qrTop + qrH + 17) + 24;
 
-  // ---------- Workshop Highlights | Who Should Attend? ----------
+  // highlights | who should attend / organising person / organizing department
   const hiItems = highlightItems(w.objectives), whoItems = audienceItems(w.targetAudience);
-  const boxTop = top, bw = 441, gapX = 603;
-  const bulletLines = (items: string[], z: number) => items.map((it) => wrapLines(it, reg, z, bw - 36));
-  // the boxes take what their bullets need (at least 150, at most 237 as on the design); long lists step the size down
-  let bz = 19, hiL = bulletLines(hiItems, bz), whoL = bulletLines(whoItems, bz);
-  const need = (z: number, ls: string[][]) => 62 + ls.reduce((a, l) => a + l.length, 0) * z * 1.28 + 16;
-  while (bz > 14 && Math.max(need(bz, hiL), need(bz, whoL)) > 237) { bz -= 0.5; hiL = bulletLines(hiItems, bz); whoL = bulletLines(whoItems, bz); }
-  const boxH2 = Math.round(Math.min(237, Math.max(150, need(bz, hiL), need(bz, whoL))));
-  const panel = async (x: number, title: string, icon: string, lines: string[][]) => {
-    rrect(x, boxTop, bw, boxH2, [0, 0, 0, 0], { borderColor: hex("#0A9CCB"), borderWidth: 1.4 });
-    const tw = black.widthOfTextAtSize(title, 19.5) + 64;
-    page.drawRectangle({ x: x + 1, y: Y(boxTop + 43), width: tw, height: 42, color: BLUE });
-    page.drawImage(await img(icon), { x: x + 13, y: Y(boxTop + 37), width: 31, height: 31 });
-    text(title, x + 51, boxTop + 29, 19.5, black, WHITE);
-    let ly = boxTop + 70; const maxY = boxTop + boxH2 - 12;
-    for (const item of lines) {
-      for (let i = 0; i < item.length; i++) {
-        if (ly > maxY) return;
-        const lastRoom = ly + bz * 1.28 > maxY && (i < item.length - 1);
-        const ln = lastRoom ? ellipsize(item[i], reg, bz, bw - 36) : item[i];
-        if (i === 0) text("•", x + 14, ly, bz, reg);
-        text(ln, x + 26, ly, bz, reg);
-        ly += bz * 1.28;
-        if (lastRoom) return;
-      }
-    }
-  };
-  await panel(37, "Workshop Highlights", "icon-highlights.png", hiL);
-  await panel(gapX, "Who Should Attend?", "icon-attend.png", whoL);
-  top = boxTop + boxH2 + 19;
+  const hlX = inL, hlW = 607, rX = inL + 643, rW = inR - (inL + 643);
+  const secTop = rule2 + 18;
 
-  // ---------- people: Workshop Director, then up to 8 facilitators ----------
-  // Layout "one column" is the design: names on the left, the campus scene bottom right. When 8 long affiliations do not fit,
-  // the facilitators flow into two columns and the campus scene is left out, so the affiliations stay readable.
-  const footH = 44, footTop = H - footH;
-  const exTop = top, leftX = 56, bottom = footTop - 10, peopleTop = exTop + 47 + 22;
+  // faculty: director + up to 8 facilitators as cards, 3 per row (2 per row when the affiliations are long)
   const fac = w.facilitators.filter((f) => clean(f.name)).slice(0, 8);
-  type Plan = { cols: 1 | 2; s: number; aff: string[][]; colOf: number[]; height: number };
-  // column 2 stops left of the organizing department text (x 738)
-  const colWidth = (cols: 1 | 2, c: number) => (cols === 1 || c === 0 ? 392 : 258);
-  const itemH = (s: number, lines: number) => 19.5 * s * 1.15 + lines * 12 * s * 1.3 + 7 * s;
-  const affLines = (f: { affiliation?: string | null }, s: number, width: number, affMax: number) => {
-    if (!f.affiliation) return [];
-    const az = 12 * s, l = wrapLines(f.affiliation, med, az, width - 12);
-    return l.length > affMax ? (affMax > 0 ? [...l.slice(0, affMax - 1), ellipsize(l.slice(affMax - 1).join(" "), med, az, width - 12)] : []) : l;
+  const people = [
+    ...(w.leadFaculty ? [{ name: clean(w.leadFaculty), role: "WORKSHOP DIRECTOR", detail: clean(w.facultyDegrees) }] : []),
+    ...fac.map((f) => ({ name: clean(f.name), role: "FACILITATOR", detail: clean(f.affiliation) })),
+  ];
+  const initials = (n: string) => { const p = n.replace(/^(prof\.?|dr\.?|mr\.?|ms\.?|mrs\.?|assoc\.?|asst\.?)\s+/gi, "").replace(/^(prof\.?|dr\.?)\s+/gi, "").replace(/[^A-Za-z\s-]/g, " ").split(/\s+/).filter(Boolean); return ((p[0]?.[0] ?? "") + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase() || "•"; };
+
+  // the layout at a given size step; the card may grow down over the campus scene, never past the footer
+  const maxBottom = H - 70;
+  type Plan = { hz: number; hi: string[][]; who: string[][]; cols: number; dz: number; detail: string[][]; rows: number[]; facTop: number; bottom: number };
+  const plan = (hz: number, dz: number, cols: number, detailMax: number, hiMax: number): Plan => {
+    const numW = 38, hl = hiItems.map((t) => wrapLines(t, reg, hz, hlW - numW));
+    const who = whoItems.map((t) => wrapLines(t, reg, 16.5, rW - 16));
+    const rightH = 24 + who.reduce((a, l) => a + l.length * 24.75, 0) + (clean(w.organiser) ? 22 + 50 : 0) + (clean(w.department) ? 18 + 50 : 0);
+    // cap the highlight lines in total (the last kept item ends with "..."); never below what fits beside the right column anyway
+    let budget = Math.max(hiMax, Math.floor((rightH - 24) / (hz * 1.3 + 1.5))), hi: string[][] = [];
+    for (const l of hl) { if (budget <= 0) break; if (l.length <= budget) { hi.push(l); budget -= l.length; } else { hi.push([...l.slice(0, budget - 1), ellipsize(l.slice(budget - 1).join(" "), reg, hz, hlW - numW)]); budget = 0; } }
+    const hiH = 24 + hi.reduce((a, l) => a + l.length * hz * 1.3 + 3, 0);
+    const facTop = secTop + Math.max(hiH, rightH) + 16 + 1.5 + 18;
+    const cw = (inR - inL - (cols - 1) * 14) / cols, textW = cw - 32 - 46 - 14;
+    const detail = people.map((p, i) => { if (!p.detail) return []; const l = wrapLines(p.detail, reg, dz, textW); const max = i === 0 && w.leadFaculty ? Math.max(2, detailMax) : detailMax; // the director keeps the degrees
+      return l.length <= max ? l : max <= 0 ? [] : [...l.slice(0, max - 1), ellipsize(l.slice(max - 1).join(" "), reg, dz, textW)]; });
+    const nameLines = people.map((p) => Math.min(2, wrapLines(p.name, bold, 17.5, textW).length));
+    const rows: number[] = [];
+    for (let i = 0; i < people.length; i += cols) rows.push(Math.max(96, ...people.slice(i, i + cols).map((_, k) => 32 + nameLines[i + k] * 21 + 18 + detail[i + k].length * dz * 1.35)));
+    const bottom = facTop + 26 + 14 + rows.reduce((a, h) => a + h + 14, 0) - 14 + 30;
+    return { hz, hi, who, cols, dz, detail, rows, facTop, bottom: people.length ? bottom : facTop };
   };
-  const plan = (cols: 1 | 2, s: number, affMax: number): Plan => {
-    const head = 18 * s + 30 * s + (w.facultyDegrees ? 16 * s : 0) + (fac.length ? 34 * s + 7 * s : 0);
-    if (cols === 1 || fac.length < 2) {
-      const aff = fac.map((f) => affLines(f, s, colWidth(1, 0), affMax));
-      return { cols: 1, s, aff, colOf: fac.map(() => 0), height: head + aff.reduce((a, l) => a + itemH(s, l.length), 0) };
-    }
-    let best: Plan | null = null;
-    for (let k = 1; k < fac.length; k++) { // the first k in column 1, the rest in column 2 (in order)
-      const aff = fac.map((f, i) => affLines(f, s, colWidth(2, i < k ? 0 : 1), affMax));
-      const h1 = aff.slice(0, k).reduce((a, l) => a + itemH(s, l.length), 0), h2 = aff.slice(k).reduce((a, l) => a + itemH(s, l.length), 0);
-      const h = head + Math.max(h1, h2 + 64); // column 2 also keeps clear of the organizing department lines at the bottom
-      if (!best || h < best.height) best = { cols: 2, s, aff, colOf: fac.map((_, i) => (i < k ? 0 : 1)), height: h };
-    }
-    return best!;
+  // step down: smaller text, then fewer lines per affiliation, then fewer highlight lines (the last one kept ends with "...")
+  const tries: [number, number, number, number, number][] = [
+    [14.5, 13.5, 3, 6, 99], [14.5, 13, 3, 4, 99], [14.5, 12.5, 3, 3, 99], [14, 12.5, 3, 3, 99], [13.5, 12, 3, 3, 99], [13.5, 12, 3, 2, 99],
+    [13, 12, 3, 2, 14], [13, 11.5, 3, 2, 12], [12.5, 11.5, 3, 2, 10], [12.5, 11.5, 3, 1, 8], [12, 11, 3, 1, 6], [12, 11, 3, 0, 4],
+  ];
+  let P = plan(...tries[0]);
+  for (const t of tries) { P = plan(...t); if (P.bottom <= maxBottom) break; }
+  const cardBottom = P.bottom;
+
+  // ---------- draw the card ----------
+  rr(cardX, cardTop, cardW, cardBottom - cardTop, 30, { color: WHITE, opacity: 0.93, borderColor: hex("#CFE1EF"), borderWidth: 1.5 });
+  let px = inL; const pillTop = cardTop + 30;
+  for (const [t, kind] of pills) {
+    if (!t) continue;
+    const pw = tw(t, bold, 14.5, 1.3) + 32;
+    if (kind === "red") rr(px, pillTop, pw, 38, 19, { color: RED });
+    else rr(px, pillTop, pw, 38, 19, { color: WHITE, borderColor: hex("#C9DCEB"), borderWidth: 1.5 });
+    text(t, px + 16, pillTop + 24.5, 14.5, bold, kind === "red" ? WHITE : BLUE, 1.3);
+    px += pw + 12;
+  }
+  tl.forEach((l, i) => text(l, inL, titleTop + ts * 0.86 + i * ts * 1.12, ts, pop, NAVY));
+  page.drawRectangle({ x: inL, y: Y(titleBottom + 22 + 1.5), width: leftW + 7, height: 1.5, color: LINE });
+
+  facts.forEach((f, i) => {
+    const x = colX[i % 3], top = factsTop + (i < 3 ? 0 : row1 + 26);
+    icon(f.icon, x, top);
+    text(f.label, x + 54, top + 13, 14, med, BLUE, 1.8);
+    let vy = top + 18 + 19;
+    if (typeof f.value === "string") { for (const l of factLines[i]!) { text(l, x + 54, vy, 20, bold); vy += 23; } }
+    else { const z = fit("x", bold, 20, 20, 1); const rz = runsW(f.value, bold, z) > valW ? 17 : z; drawRuns(f.value, x + 54, vy, rz, bold); vy += 23; }
+    if (f.sub) text(clean(f.sub), x + 54, vy - 2, 14.5, reg, GREY);
+  });
+
+  // QR card with the workshop ID
+  rr(qrX, qrTop, 236, qrH, 24, { color: hex("#EEF5FB"), borderColor: hex("#CFE1EF"), borderWidth: 1.5 });
+  const qr = await doc.embedPng(await QRCode.toBuffer(`${appUrl()}/workshops/${w.slug}`, { margin: 0, width: 600, color: { dark: "#232667", light: "#FFFFFF" } }));
+  page.drawImage(qr, { x: qrX + 43, y: Y(qrTop + 20 + 150), width: 150, height: 150 });
+  centre("SCAN TO REGISTER", qrX + 118, qrTop + 196, 16.5, bold, NAVY, 0.3);
+  centre("Limited seats", qrX + 118, qrTop + 217, 14, reg, GREY);
+  if (w.workshopNo) centre(clean(w.workshopNo), qrX + 118, qrTop + 255, 25, bold, RED, 2.4);
+  rr(qrX + 26, qrTop + qrH + 12, 184, 5, 2.5, { color: CYAN });
+
+  page.drawRectangle({ x: inL, y: Y(rule2 + 1.5), width: inR - inL, height: 1.5, color: LINE });
+  // Workshop Highlights
+  text("WORKSHOP HIGHLIGHTS", hlX, secTop + 11, 14.5, bold, BLUE, 2.2);
+  let hy = secTop + 24 + P.hz;
+  P.hi.forEach((lines, i) => {
+    text(String(i + 1).padStart(2, "0"), hlX, hy + 0.5, P.hz + 1, bold, CYAN);
+    lines.forEach((l, k) => text(l, hlX + 38, hy + k * P.hz * 1.3, P.hz, reg, BODY));
+    hy += lines.length * P.hz * 1.3 + 3;
+  });
+  // Who should attend, organising person, organizing department
+  text("WHO SHOULD ATTEND", rX, secTop + 11, 14.5, bold, BLUE, 2.2);
+  let ry = secTop + 24 + 17;
+  P.who.forEach((lines) => {
+    page.drawRectangle({ x: rX, y: Y(ry - 5.5), width: 7, height: 7, color: CYAN });
+    lines.forEach((l, k) => text(l, rX + 16, ry + k * 24.75, 16.5, reg, BODY));
+    ry += lines.length * 24.75;
+  });
+  const block = (label: string, value: string) => {
+    ry += 22; text(label, rX, ry + 10, 13, bold, GREY, 2);
+    const v = wrapLines(value, bold, 17.5, rW)[0] ?? ""; text(v, rX, ry + 34, fit(v, bold, 17.5, 13, rW), bold);
+    ry += 50;
   };
-  const avail = bottom - peopleTop;
-  let P: Plan | null = null;
-  for (const sc of [1, 0.95, 0.9, 0.85]) { const t = plan(1, sc, 99); if (t.height <= avail) { P = t; break; } }
-  if (!P) for (const sc of [1, 0.95, 0.9, 0.85, 0.8, 0.75]) { const t = plan(2, sc, 99); if (t.height <= avail) { P = t; break; } }
-  if (!P) for (const m of [6, 5, 4, 3, 2, 1, 0]) { const t = plan(2, 0.75, m); P = t; if (t.height <= avail) break; }
-  const sc = P!.s;
+  if (clean(w.organiser)) block("ORGANISING PERSON", clean(w.organiser));
+  if (clean(w.department)) block("ORGANIZING DEPARTMENT", clean(w.department));
 
-  // campus scene (one-column layout only), bottom right above the organizing department
-  if (P!.cols === 1) {
-    const scene = await img("campus-scene.png");
-    const sw = 560, sh = sw * scene.height / scene.width;
-    page.drawImage(scene, { x: 1031 - sw, y: footH + 58, width: sw, height: sh });
+  // Faculty
+  if (people.length) {
+    const facTop = P.facTop;
+    page.drawRectangle({ x: inL, y: Y(facTop - 18), width: inR - inL, height: 1.5, color: LINE });
+    text("FACULTY", inL, facTop + 17, 14.5, bold, BLUE, 2.2);
+    const cnt = `${people.length} TRAINER${people.length === 1 ? "" : "S"}`, cntW = tw(cnt, bold, 14, 0.6) + 24, cx0 = inL + tw("FACULTY", bold, 14.5, 2.2) + 14;
+    rr(cx0, facTop, cntW, 28, 14, { color: hex("#EAF2F9") });
+    text(cnt, cx0 + 12, facTop + 19, 14, bold, NAVY, 0.6);
+    const cw = (inR - inL - (P.cols - 1) * 14) / P.cols, textW = cw - 32 - 46 - 14;
+    let rowTop = facTop + 26 + 14;
+    for (let r = 0; r < P.rows.length; r++) {
+      for (let c = 0; c < P.cols; c++) {
+        const i = r * P.cols + c; if (i >= people.length) break;
+        const p = people[i], x = inL + c * (cw + 14);
+        rr(x, rowTop, cw, P.rows[r], 16, { color: hex("#EEF5FB"), borderColor: hex("#D6E6F2"), borderWidth: 1.5 });
+        page.drawCircle({ x: x + 16 + 23, y: Y(rowTop + 16 + 23), size: 22, color: WHITE, borderColor: CYAN, borderWidth: 2 });
+        const ini = initials(p.name); centre(ini, x + 39, rowTop + 16 + 29, 16, bold, NAVY);
+        const tx = x + 16 + 46 + 14;
+        const nl = wrapLines(p.name, bold, 17.5, textW).slice(0, 2);
+        let ty = rowTop + 32;
+        nl.forEach((l, k) => text(k === 1 && wrapLines(p.name, bold, 17.5, textW).length > 2 ? ellipsize(l, bold, 17.5, textW) : l, tx, ty + k * 21, 17.5, bold));
+        ty += (nl.length - 1) * 21 + 20;
+        text(p.role, tx, ty, 12.5, bold, BLUE, 1.6);
+        ty += 4;
+        P.detail[i].forEach((l) => { ty += P.dz * 1.35; text(l, tx, ty, P.dz, reg, GREY); });
+      }
+      rowTop += P.rows[r] + 14;
+    }
   }
-  // footer bar (kept, LNH 30 Nov 2026): email, phone, website
-  page.drawRectangle({ x: 0, y: 0, width: W, height: footH, color: NAVY });
-  const foot = clean(`${ev.contactEmail}   |   ${ev.contactPhone}   |   ${appUrl().replace(/^https?:\/\//, "")}/workshops`);
-  centre(foot, W / 2, H - footH / 2 + 5.5, fitSize(foot, med, 16, 11, W - 60), med, WHITE);
 
-  // organizing department only (LNH 30 Nov 2026): white, bottom right
-  const dept = clean(w.department);
-  if (dept) {
-    const dz = fitSize(dept, black, 25, 18, 300);
-    const dl = black.widthOfTextAtSize(dept, dz) > 300 ? wrapLines(dept, black, 20, 300).slice(0, 2) : [dept];
-    const lines = ["Organizing Department:", ...dl];
-    lines.forEach((l, i) => text(l, 738, footTop - 14 - (lines.length - 1 - i) * 29, i === 0 ? 25 : (dl.length > 1 ? 20 : dz), black, WHITE));
-  }
+  // footer (kept, LNH 30 Nov 2026): email | phone | website
+  const foot = [clean(ev.contactEmail), clean(ev.contactPhone), `${appUrl().replace(/^https?:\/\//, "")}/workshops`].filter(Boolean).join("   |   ");
+  centre(foot, W / 2, H - 28, fit(foot, med, 21, 13, W - 80), med);
 
-  // QR card (right)
-  const qrTop = top + 17;
-  rrect(859, qrTop, 181, 184, [14, 14, 14, 14], { color: hex("#EDF4FA"), borderColor: hex("#D6E6F2"), borderWidth: 1 });
-  centre("SCAN TO REGISTER", 950, qrTop + 22, 11.6, black);
-  centre("Limited Seats", 950, qrTop + 36, 11.6, black);
-  const qr = await doc.embedPng(await QRCode.toBuffer(`${appUrl()}/workshops/${w.slug}`, { margin: 1, width: 400, color: { dark: "#000000", light: "#FFFFFF" } }));
-  page.drawImage(qr, { x: 884, y: Y(qrTop + 41 + 131), width: 131, height: 131 });
-
-  // Learn From the Experts
-  rrect(37, exTop, 304, 47, [0, 18, 18, 0], { color: BLUE });
-  page.drawImage(await img("icon-experts.png"), { x: 57, y: Y(exTop + 41), width: 35, height: 35 });
-  text("Learn From the Experts", 98, exTop + 31, 19.5, black, WHITE);
-
-  let py = peopleTop + 18 * sc;
-  text("WORKSHOP DIRECTOR", leftX, py, 18 * sc, black, DIR_BLUE);
-  py += 30 * sc;
-  const dName = clean(w.leadFaculty) || "To be announced";
-  text("•", leftX, py, 19.5 * sc, reg);
-  text(dName, leftX + 12 * sc, py, fitSize(dName, reg, 19.5 * sc, 13, 380), reg);
-  if (w.facultyDegrees) { py += 16 * sc; text(clean(w.facultyDegrees), leftX, py, 12.5 * sc, med); }
-  if (fac.length) {
-    py += 34 * sc;
-    text(fac.length > 1 ? "FACILITATORS:" : "FACILITATOR:", leftX, py, 18 * sc, bold);
-    py += 7 * sc;
-    const colX = [leftX, 466], colY = [py, py];
-    fac.forEach((f, i) => {
-      const c = P!.colOf[i], x0 = colX[c], cw = colWidth(P!.cols, c);
-      colY[c] += 19.5 * sc * 1.15;
-      const nm = clean(f.name);
-      text("•", x0, colY[c], 19.5 * sc, reg);
-      text(nm, x0 + 12 * sc, colY[c], fitSize(nm, reg, 19.5 * sc, 12, cw - 12), reg);
-      for (const l of P!.aff[i]) { colY[c] += 12 * sc * 1.3; text(l, x0, colY[c], 12 * sc, med); }
-      colY[c] += 7 * sc;
-    });
-  }
+  page.scale(1080 / W, 1350 / H); // 1080 x 1350 pt, the size used for social media and the standee
   return doc.save();
 }
