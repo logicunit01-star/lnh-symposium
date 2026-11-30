@@ -102,7 +102,7 @@ export default async function WorkshopDetail({ params, searchParams }: { params:
               <F l="Name" v={w.leadFaculty} /><F l="Degrees" v={w.facultyDegrees} /><F l="Contact" v={w.facultyContact} />
             </dl>
             {w.facultyProfile && <p className="mt-3 whitespace-pre-line text-sm text-slate-600">{w.facultyProfile}</p>}
-            {w.facilitatorNames.length > 0 && <div className="mt-4 border-t border-slate-100 pt-3"><p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Facilitators</p><ul className="mt-1 list-disc pl-5 text-sm text-slate-600">{w.facilitatorNames.map((n, i) => <li key={i}>{n}</li>)}</ul></div>}
+            {w.facilitatorNames.length > 0 && <div className="mt-4 border-t border-slate-100 pt-3"><p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Facilitators</p><ul className="mt-1 list-disc pl-5 text-sm text-slate-600">{w.facilitatorNames.map((n, i) => <li key={i}>{n}{w.facilitatorAffiliations?.[i] && <span className="block text-xs text-slate-500">{w.facilitatorAffiliations[i]}</span>}</li>)}</ul></div>}
           </div>
 
           <div className="a-card p-5">

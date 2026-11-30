@@ -102,7 +102,15 @@ export async function submitWorkshop(_: FormResult, f: FormData): Promise<FormRe
   if (!organiser) return { error: "Enter the organising person." };
   if (!objectives) return { error: "Enter the educational objectives." };
   if (!targetAudience) return { error: "Enter the target audience." };
-  const facilitatorNames = (str(f, "facilitatorNames") ?? "").split(/\n/).map((x) => x.trim()).filter(Boolean).slice(0, 30);
+  // facilitators (LNH 30 Nov 2026): up to 8, each with an optional affiliation of at most 70 words
+  const facNames = f.getAll("facilitatorName").map((x) => String(x).replace(/\s+/g, " ").trim());
+  const facAffs = f.getAll("facilitatorAffiliation").map((x) => String(x).replace(/\s+/g, " ").trim());
+  const fac = facNames.map((name, i) => ({ name, affiliation: facAffs[i] || null })).filter((x) => x.name || x.affiliation);
+  if (fac.some((x) => !x.name)) return { error: "Enter the facilitator's name for each affiliation, or clear the affiliation." };
+  if (fac.length > 8) return { error: "At most 8 facilitators (the e-flyer has room for 8)." };
+  const longAff = fac.find((x) => x.affiliation && x.affiliation.split(" ").filter(Boolean).length > 70);
+  if (longAff) return { error: `The affiliation of ${longAff.name} is longer than 70 words. Please shorten it.` };
+  const facilitatorNames = fac.map((x) => x.name.slice(0, 120)), facilitatorAffiliations = fac.map((x) => x.affiliation);
   if (contact && !PHONE.test(contact.replace(/\s/g, ""))) return { error: "Speaker contact number must look like 0300-1234567." };
 
   // First come, first served: a room booked (or awaiting approval) for an overlapping time cannot be booked again
@@ -114,7 +122,7 @@ export async function submitWorkshop(_: FormResult, f: FormData): Promise<FormRe
     title, description: str(f, "description"), flyerSummary: flyerSummary ?? null, department, format: str(f, "format"),
     category: str(f, "category") === "A" ? "A" : "B", themeWeek: themeWeekOf(date, ev.themeWeeks),
     startsAt, endsAt, venueId, hall: venue ? venue.name : "Online", capacity, days, mode, onlineLink,
-    organiser, objectives, targetAudience, prelimProgramme: str(f, "prelimProgramme"), facilitatorNames, fee, earlyFee, // CME hours no longer collected (27 Nov 2026); existing values are left as they are
+    organiser, objectives, targetAudience, prelimProgramme: str(f, "prelimProgramme"), facilitatorNames, facilitatorAffiliations, fee, earlyFee, // CME hours no longer collected (27 Nov 2026); existing values are left as they are
     leadFaculty: str(f, "leadFaculty"), facultyDegrees: str(f, "facultyDegrees"), facultyContact: contact, facultyProfile: str(f, "facultyProfile"),
     facilitators: facilitatorNames.length, volunteers: int(f, "volunteers"), technicians: int(f, "technicians"),
     equipment: parseEquipment(str(f, "equipment")),

@@ -250,12 +250,6 @@ const loadFlyerAssets = () => (flyerAssets ??= (async () => {
 const hex = (h: string) => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
 const clean = (v: unknown) => String(v ?? "-").replace(/[\u0000-\u001f]/g, " ");
 
-export type FlyerInput = {
-  slug: string; title: string; description: string | null; department: string | null; format: string | null; startsAt: Date; endsAt: Date;
-  hall: string | null; building?: string | null; capacity: number | null; left: number | null; fee: number; earlyFee: number | null; cmeHours: number | null;
-  leadFaculty: string | null; facultyDegrees: string | null; themeLabel?: string | null; category: string | null; flyerSummary?: string | null;
-  days?: number; mode?: string; facilitatorNames?: string[];
-};
 type FlyerEvent = { name: string; mainTheme: string; contactEmail: string; contactPhone: string; startDate?: Date; endDate?: Date; eventDays?: string[] };
 type Fact = [label: string, value: string, sub?: string];
 type PosterSpec = {
@@ -391,41 +385,7 @@ async function posterFlyer(spec: PosterSpec, ev: FlyerEvent) {
   return doc.save();
 }
 
-/** Flyer generated from an approved workshop record on the official 9th LNH Symposium poster design (1080 x 1350, DM Sans). */
-// the flyer card has room for two name rows: Director, then all facilitators on one line (names only, without degrees)
-const facilitatorRows = (names: string[]) => {
-  if (!names.length) return [];
-  const short = names.map((n) => n.split(",")[0].trim());
-  const list = short.length > 3 ? `${short.slice(0, 3).join(", ")} +${short.length - 3} more` : short.join(", ");
-  return [{ label: short.length > 1 ? "Facilitators" : "Facilitator", name: list }];
-};
-const firstSentence = (t: string | null) => { const v = (t ?? "").replace(/\s+/g, " ").trim(); if (!v) return null; const m = v.match(/^.{20,}?[.!?](?=\s|$)/); return m ? m[0] : v; };
-export async function workshopFlyerPdf(w: FlyerInput, ev: FlyerEvent) {
-  return posterFlyer({
-    docTitle: `${w.title} - flyer`, tag: "PRE-SYMPOSIUM WORKSHOP", tagColor: "#B72025",
-    // no format label ("Hands-on" etc.): Dashboard Findings, 9 Nov
-    meta: [w.department, w.category === "A" ? "Multidisciplinary" : null].filter(Boolean).join("  ·  "),
-    title: w.title, subtitle: w.themeLabel,
-    facts: [
-      (w.days ?? 1) > 1
-        ? ["Dates", `${fmtDate(w.startsAt, { day: "numeric", month: "short" })} - ${fmtDate(w.endsAt, { day: "numeric", month: "short", year: "numeric" })}`, `${w.days} full days`]
-        : ["Date", fmtDate(w.startsAt, { weekday: "short", day: "numeric", month: "short", year: "numeric" })],
-      ["Time", `${fmtTime24(w.startsAt)} - ${fmtTime24(w.endsAt)}`, (w.days ?? 1) > 1 ? "Each day, Pakistan time" : "Pakistan time"],
-      w.mode === "ONLINE" ? ["Venue", "Online", "Link sent to registered participants"] : ["Venue", w.hall ?? "-", w.mode === "HYBRID" ? `${w.building ? `${w.building} · ` : ""}also online` : w.building ?? undefined],
-      ["Fee", pkr(w.fee), "No symposium registration needed"],
-      ["Seats", w.capacity != null ? `${w.capacity} only` : "Open", w.left != null ? `${w.left} left at print time` : undefined],
-    ],
-    // N3 (13 Nov): one Workshop Director and the facilitators by name, no photos
-    people: [
-      ...(w.leadFaculty ? [{ label: "Workshop Director", name: w.leadFaculty, note: w.facultyDegrees }] : []),
-      ...facilitatorRows(w.facilitatorNames ?? []),
-    ],
-    // the flyer summary, or the description's first sentence (16 Nov 2026)
-    description: w.flyerSummary?.trim() || firstSentence(w.description),
-    // standard link: the workshop's own page (Dashboard Findings, 9 Nov)
-    qrUrl: `${appUrl()}/workshops/${w.slug}`, qrTitle: "SCAN TO REGISTER", qrSub: "Limited seats", footerPath: "/workshops",
-  }, ev);
-}
+// The workshop flyer moved to the LNH design of 27 Nov 2026: see lib/flyer-workshop.ts (workshopFlyerPdf).
 
 export type SessionFlyerInput = {
   slug: string; title: string; department: string | null; formatLabel: string | null; startsAt: Date; endsAt: Date; hall: string | null; building?: string | null;

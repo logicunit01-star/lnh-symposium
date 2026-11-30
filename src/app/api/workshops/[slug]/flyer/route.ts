@@ -1,14 +1,13 @@
 import { and, eq } from "drizzle-orm";
 import { db, schema as s } from "@/lib/db";
 import { getEvent } from "@/lib/event";
-import { seatsTaken } from "@/lib/queries";
-import { workshopFlyerPdf } from "@/lib/pdf";
+import { workshopFlyerPdf } from "@/lib/flyer-workshop";
 import { currentUser } from "@/lib/auth";
 import { can, deptsWith } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
-/** Flyer for an approved workshop, generated from its record. Public once Marketing approves it; staff can preview before. */
+/** Flyer for an approved workshop, generated from its record (LNH design of 27 Nov 2026). Public once Marketing approves it; staff can preview before. */
 export async function GET(_: Request, { params }: { params: { slug: string } }) {
   const [row] = await db.select({ w: s.sessions, v: s.venues }).from(s.sessions).leftJoin(s.venues, eq(s.venues.id, s.sessions.venueId))
     .where(and(eq(s.sessions.slug, params.slug), eq(s.sessions.type, "WORKSHOP"), eq(s.sessions.status, "APPROVED")));
@@ -20,12 +19,13 @@ export async function GET(_: Request, { params }: { params: { slug: string } }) 
     if (!ok) return new Response("This flyer is awaiting review by the Marketing department.", { status: 404 });
   }
   const ev = await getEvent();
-  const taken = (await seatsTaken())[row.w.id] ?? 0;
-  const week = row.w.themeWeek ? ev.themeWeeks[row.w.themeWeek - 1] : null;
+  const { w, v } = row;
   const pdf = await workshopFlyerPdf({
-    ...row.w, building: row.v ? `${row.v.building}${row.v.floor ? `, ${row.v.floor} floor` : ""}` : null,
-    left: row.w.capacity == null ? null : Math.max(0, row.w.capacity - taken),
-    themeLabel: week ? `Theme week ${row.w.themeWeek}: ${week.label}` : null,
+    slug: w.slug, title: w.title, department: w.department, format: w.format, mode: w.mode, organiser: w.organiser,
+    startsAt: w.startsAt, endsAt: w.endsAt, days: w.days, venueName: v?.name ?? w.hall, building: v?.building ?? null,
+    capacity: w.capacity, fee: w.fee, leadFaculty: w.leadFaculty, facultyDegrees: w.facultyDegrees,
+    objectives: w.objectives, targetAudience: w.targetAudience,
+    facilitators: (w.facilitatorNames ?? []).map((name, i) => ({ name, affiliation: w.facilitatorAffiliations?.[i] ?? null })),
   }, ev);
-  return new Response(Buffer.from(pdf), { headers: { "content-type": "application/pdf", "content-disposition": `inline; filename="${params.slug}-flyer.pdf"`, "cache-control": "no-store", ...(row.w.flyerStatus !== "APPROVED" ? { "x-robots-tag": "noindex" } : {}) } });
+  return new Response(Buffer.from(pdf), { headers: { "content-type": "application/pdf", "content-disposition": `inline; filename="${params.slug}-flyer.pdf"`, "cache-control": "no-store", ...(w.flyerStatus !== "APPROVED" ? { "x-robots-tag": "noindex" } : {}) } });
 }

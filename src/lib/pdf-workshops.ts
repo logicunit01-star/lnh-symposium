@@ -170,7 +170,7 @@ export async function workshopDetailPdf(r: WpRow, o: { eventName: string; depart
   heading("Workshop Director");
   grid([["Name", w.leadFaculty], ["Degrees", w.facultyDegrees], ["Contact", w.facultyContact]]);
   if (w.facultyProfile) para(w.facultyProfile);
-  if (w.facilitatorNames.length) { para(`Facilitators: ${w.facilitatorNames.join(", ")}`); }
+  if (w.facilitatorNames.length) { para(`Facilitators: ${w.facilitatorNames.map((n, i) => (w.facilitatorAffiliations?.[i] ? `${n} (${w.facilitatorAffiliations[i]})` : n)).join("; ")}`); }
 
   heading("People and equipment");
   para(`${w.facilitators} facilitators · ${w.volunteers} volunteers · ${w.technicians} technicians`);

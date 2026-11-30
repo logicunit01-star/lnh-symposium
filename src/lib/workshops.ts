@@ -21,6 +21,6 @@ export function toWorkshopDTO(s: ProgrammeSession, taken: Record<string, number>
     faculty: s.speakers.length
       ? s.speakers.map(({ speaker, role }) => ({ name: `${speaker.title ?? ""} ${speaker.name}`.trim(), degrees: speaker.degrees, designation: speaker.designation, role }))
       : [...(s.leadFaculty ? [{ name: s.leadFaculty, degrees: s.facultyDegrees, designation: null, role: "Workshop Director" }] : []),
-        ...(s.facilitatorNames ?? []).map((n) => ({ name: n, degrees: null, designation: null, role: "Facilitator" }))],
+        ...(s.facilitatorNames ?? []).map((n, i) => ({ name: n, degrees: null, designation: s.facilitatorAffiliations?.[i] ?? null, role: "Facilitator" }))],
   };
 }

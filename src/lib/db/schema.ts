@@ -267,6 +267,7 @@ export const sessions = pgTable("sessions", {
   mode: text("mode").notNull().default("ONSITE"), // N2: ONSITE | ONLINE | HYBRID
   onlineLink: text("online_link"),
   facilitatorNames: jsonb("facilitator_names").$type<string[]>().notNull().default([]), // N3 (the Workshop Director is leadFaculty)
+  facilitatorAffiliations: jsonb("facilitator_affiliations").$type<(string | null)[]>().notNull().default([]), // LNH 30 Nov 2026: optional, at most 70 words, same order as facilitatorNames
   coChairDecision: text("co_chair_decision"), // RUN | MERGE | CANCEL | PROMOTE (low-fill remediation)
   // Scientific session proposal (department form)
   proposal: boolean("proposal").notNull().default(false), // true = submitted by a department; public only after programme release

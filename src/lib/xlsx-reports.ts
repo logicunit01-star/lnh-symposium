@@ -46,7 +46,7 @@ export function workshopDetailSheets(r: WpRow, o: { eventName: string; departmen
     ["Contributing departments", o.departments.join(", ")], ["Submitted", w.submittedAt],
     ["Description", w.description], ["Educational objectives", w.objectives], ["Preliminary programme", w.prelimProgramme],
     ["Workshop Director", w.leadFaculty], ["Degrees", w.facultyDegrees], ["Director contact", w.facultyContact], ["Director profile", w.facultyProfile],
-    ["Facilitators (names)", w.facilitatorNames.join(", ")], ["Facilitators", w.facilitators], ["Volunteers", w.volunteers], ["Technicians", w.technicians],
+    ["Facilitators", w.facilitatorNames.map((n, i) => (w.facilitatorAffiliations?.[i] ? `${n} (${w.facilitatorAffiliations[i]})` : n)).join("\n")], ["Number of facilitators", w.facilitators], ["Volunteers", w.volunteers], ["Technicians", w.technicians],
     ["Registered", r.booked], ["Paid", r.confirmed], ["Checked in", r.attended], ["Waiting list", r.waiting], ["Income (PKR)", r.income],
     ["Low-fill decision", w.coChairDecision ? DECISION_LABEL[w.coChairDecision] : ""],
   ];
