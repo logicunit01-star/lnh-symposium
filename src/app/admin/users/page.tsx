@@ -6,6 +6,7 @@ import { DEPT_ROLE_LABEL, DEPT_ROLE_PERMS, DEPT_ROLES, MIN_STAFF_PASSWORD, PERM_
 import { PageTitle } from "@/components/admin/ui";
 import { cn, fmtDateTime } from "@/lib/utils";
 import { saveStaff } from "./actions";
+import { ActionForm } from "@/components/admin/ActionForm";
 
 export const metadata = { title: "Users & roles" };
 export const dynamic = "force-dynamic";
@@ -72,8 +73,9 @@ export default async function Users({ searchParams: sp }: { searchParams: SP }) 
         <aside className="space-y-4">
           {editing ? (
             <>
-              {/* key: a fresh form after every save, so a typed password never stays in the page */}
-              <form key={`${sel?.id ?? "new"}-${sp.saved ?? ""}-${sp.err ?? ""}`} action={saveStaff.bind(null, sel?.id ?? null)} className="a-card space-y-3 p-5" autoComplete="off">
+              {/* key: a fresh form after every successful save, so a typed password never stays in the page; after an error the form
+                  keeps what was typed (30 Nov 2026) so it can be corrected, or Reset to the saved values */}
+              <ActionForm key={`${sel?.id ?? "new"}-${sp.saved ?? ""}`} action={saveStaff.bind(null, sel?.id ?? null)} className="a-card space-y-3 p-5" autoComplete="off">
                 <h2 className="font-display text-base font-bold">{sel ? `Edit ${sel.name}` : "New login"}</h2>
                 <div><label className="a-label">Name</label><input name="name" required defaultValue={sel?.name ?? ""} className="a-input" /></div>
                 <div><label className="a-label">Email (username)</label><input name="email" type="email" required defaultValue={sel?.email ?? ""} className="a-input" /></div>
@@ -101,9 +103,9 @@ export default async function Users({ searchParams: sp }: { searchParams: SP }) 
                   {sel && sel.id !== me.sub && <p className="mt-1 text-xs text-slate-500">A new password signs this person out everywhere.</p>}</div>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={sel?.active ?? true} disabled={sel?.id === me.sub} />Active (can sign in)</label>
                 {sel?.id === me.sub && <input type="hidden" name="active" value="on" />}
-                <div className="flex gap-2"><button className="a-btn-primary">{sel ? "Save" : "Create login"}</button><Link href={`/admin/users${keep ? `?${keep}` : ""}`} className="a-btn-ghost">Close</Link></div>
+                <div className="flex gap-2"><button className="a-btn-primary">{sel ? "Save" : "Create login"}</button><button type="reset" className="a-btn-ghost">Reset</button><Link href={`/admin/users${keep ? `?${keep}` : ""}`} className="a-btn-ghost">Close</Link></div>
                 {sel && <p className="text-xs text-slate-500">Created {fmtDateTime(sel.createdAt)} · last sign-in {sel.lastLoginAt ? fmtDateTime(sel.lastLoginAt) : "never"}</p>}
-              </form>
+              </ActionForm>
               {sel && (
                 <div className="a-card p-5">
                   <h2 className="font-display text-base font-bold">Change log</h2>

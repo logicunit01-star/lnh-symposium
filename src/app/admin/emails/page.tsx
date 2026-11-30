@@ -9,6 +9,7 @@ import { CATEGORIES, DEFAULT_TEMPLATES, MERGE_FIELDS, SAMPLE_VARS } from "@/lib/
 import { can } from "@/lib/permissions";
 import { cn, fmtDateTime, TZ } from "@/lib/utils";
 import { cancelJob, rescheduleJob, runJobNow, saveTemplate, scheduleJob, testTemplate } from "./actions";
+import { ActionForm } from "@/components/admin/ActionForm";
 
 export const metadata = { title: "Automated emails" };
 export const dynamic = "force-dynamic";
@@ -154,7 +155,7 @@ export default async function Emails({ searchParams }: { searchParams: { tab?: s
             </div>) : null; })}
         </div>
         <div className="space-y-4">
-          <form action={saveTemplate.bind(null, sel.key)} className="a-card space-y-3 p-5">
+          <ActionForm key={`${sel.key}-${searchParams.saved ?? ""}`} action={saveTemplate.bind(null, sel.key)} className="a-card space-y-3 p-5">
             <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="font-display text-lg font-bold">{def.name}</h2><p className="text-xs text-slate-500">To: {def.audience} · Sent: {def.when}</p></div>
               {sel.custom && <p className="text-xs text-slate-500">Edited by {sel.updatedBy}, {sel.updatedAt ? fmtDateTime(sel.updatedAt) : ""}</p>}</div>
             <fieldset className="rounded-xl border border-slate-200 p-4">
@@ -177,8 +178,8 @@ export default async function Emails({ searchParams }: { searchParams: { tab?: s
             {def.switchable && <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="enabled" defaultChecked={sel.enabled} />Send this email automatically</label>}
             {def.locked && <p className="text-xs text-slate-500">Always sent: it cannot be switched off.</p>}</>}
             <div className="flex flex-wrap gap-2"><button className="a-btn-primary">Save</button>{sel.custom && !def.composed && <button name="reset" value="1" className="a-btn-ghost">Restore default text</button>}
-              {!def.composed && <button formAction={testTemplate.bind(null, sel.key)} className="a-btn-ghost">Send a sample to me</button>}</div>
-          </form>
+              {!def.composed && <button formAction={testTemplate.bind(null, sel.key)} className="a-btn-ghost">Send a sample to me</button>}<button type="reset" className="a-btn-ghost">Reset</button></div>
+          </ActionForm>
           {!def.composed && <><div className="a-card p-5">
             <p className="text-sm font-semibold">Merge fields</p>
             <ul className="mt-2 grid gap-1 text-xs text-slate-600 sm:grid-cols-2">{MERGE_FIELDS.map(([k, l]) => <li key={k}><code className="rounded bg-slate-100 px-1 font-mono">{`{{${k}}}`}</code> {l}</li>)}</ul>

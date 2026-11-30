@@ -11,7 +11,7 @@ import { can } from "@/lib/permissions";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
-export async function saveTemplate(key: string, f: FormData) {
+export async function saveTemplate(key: string, f: FormData): Promise<{ error: string } | void> {
   const u = await requirePerm("emails");
   if (!TEMPLATE_KEYS.includes(key as TemplateKey)) throw new Error("Unknown template");
   const def = DEFAULT_TEMPLATES[key as TemplateKey];
@@ -20,8 +20,9 @@ export async function saveTemplate(key: string, f: FormData) {
   const mail = can(u, "mail");
   const EMAILS = /^([^@\s,;]+@[^@\s,;]+\.[^@\s,;]+)(\s*,\s*[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+)*$/;
   const cc = str(f, "cc"), replyTo = str(f, "replyTo");
-  if (mail && cc && !EMAILS.test(cc)) redirect(`/admin/emails?t=${key}&err=cc`);
-  if (mail && replyTo && !EMAILS.test(replyTo)) redirect(`/admin/emails?t=${key}&err=reply`);
+  // shown in the form, which keeps the edited subject and message (30 Nov 2026)
+  if (mail && cc && !EMAILS.test(cc)) return { error: "CC must be one or more email addresses separated by commas." };
+  if (mail && replyTo && !EMAILS.test(replyTo)) return { error: "Reply-to must be an email address." };
   const sender = mail
     ? { accountId: str(f, "accountId") || null, fromName: str(f, "fromName").slice(0, 120) || null, cc: cc || null, replyTo: replyTo || null }
     : { accountId: old?.accountId ?? null, fromName: old?.fromName ?? null, cc: old?.cc ?? null, replyTo: old?.replyTo ?? null };
@@ -36,7 +37,7 @@ export async function saveTemplate(key: string, f: FormData) {
   };
   await db.insert(s.emailTemplates).values(row).onConflictDoUpdate({ target: s.emailTemplates.key, set: row });
   revalidatePath("/admin/emails");
-  redirect(`/admin/emails?t=${key}&saved=1`);
+  redirect(`/admin/emails?t=${key}&saved=${Date.now()}`);
 }
 
 /** Sends this notification, filled with sample values, to the signed-in staff member (uses its sender settings and the delivery mode). */

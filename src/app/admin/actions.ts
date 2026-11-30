@@ -96,9 +96,9 @@ export async function itemAttend(itemId: string, undo = false, from?: string) {
 }
 
 // ---------------- sessions ----------------
-export async function saveSession(id: string | null, f: FormData) {
+export async function saveSession(id: string | null, f: FormData): Promise<{ error: string } | void> {
   await requirePerm("sessions.edit");
-  const bad = (m: string) => redirect(`/admin/sessions/${id ? `${id}/edit` : "new"}?err=${encodeURIComponent(m)}`);
+  const bad = (m: string) => ({ error: m }); // shown in the form, which keeps what was typed (30 Nov 2026)
   // audit 16 Nov 2026: workshops and department sessions are changed only in their own editors
   const [old] = id ? await db.select().from(s.sessions).where(eq(s.sessions.id, id)) : [];
   if (old && (old.type === "WORKSHOP" || old.proposal)) return bad("Workshops and department sessions are edited in Workshop Programme / Scientific Programme.");

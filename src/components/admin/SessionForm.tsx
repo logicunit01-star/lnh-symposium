@@ -4,6 +4,7 @@ import type { Session } from "@/lib/db/schema";
 import { TZ } from "@/lib/utils";
 import { saveSession, deleteSession } from "@/app/admin/actions";
 import { listDepartments } from "@/lib/departments";
+import { ActionForm } from "@/components/admin/ActionForm";
 
 const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
 const hm = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
@@ -15,7 +16,7 @@ export async function SessionForm({ session, assigned = [] }: { session?: Sessio
   const ev = (await db.select().from(s.event))[0];
   const date = x ? ymd(x.startsAt) : ymd(ev.startDate);
   return (
-    <form action={saveSession.bind(null, x?.id ?? null)} className="a-card grid gap-4 p-6 sm:grid-cols-2">
+    <ActionForm action={saveSession.bind(null, x?.id ?? null)} className="a-card grid gap-4 p-6 sm:grid-cols-2 [&>[role=alert]]:sm:col-span-2">
       <div className="sm:col-span-2"><label className="a-label">Title *</label><input name="title" required defaultValue={x?.title} className="a-input" /></div>
       <div><label className="a-label">Type *</label><select name="type" defaultValue={x?.type ?? "SCIENTIFIC"} className="a-input">{["KEYNOTE", "PLENARY", "SCIENTIFIC", "PANEL", "CEREMONY", "BREAK"].map((t) => <option key={t}>{t}</option>)}</select></div>
       <div><label className="a-label">Track</label><select name="track" defaultValue={x?.track ?? ""} className="a-input"><option value="">—</option><option>AI</option><option>Robotics</option><option>Digitization</option><option>Cost</option><option>Quality</option><option>Technology</option></select></div>
@@ -53,9 +54,9 @@ export async function SessionForm({ session, assigned = [] }: { session?: Sessio
         </div>
       </fieldset>
       <div className="flex justify-between sm:col-span-2">
-        <button className="a-btn-primary">Save session</button>
+        <span className="flex gap-2"><button className="a-btn-primary">Save session</button><button type="reset" className="a-btn-ghost">Reset</button></span>
         {x && <button formAction={deleteSession.bind(null, x.id)} className="a-btn-ghost text-rose-600" formNoValidate>Delete</button>}
       </div>
-    </form>
+    </ActionForm>
   );
 }

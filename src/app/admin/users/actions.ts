@@ -17,9 +17,10 @@ const back = (q: Record<string, string>) => redirect(`/admin/users?${new URLSear
  * 15 Nov 2026 audit: friendly errors, 12-character passwords, no self-demotion or self-deactivation, at least one
  * active Super Admin, one active focal person per department, sign-out on password reset / deactivation, change log.
  */
-export async function saveStaff(id: string | null, f: FormData) {
+export async function saveStaff(id: string | null, f: FormData): Promise<{ error: string } | void> {
   const me = await requirePerm("users");
-  const err = (msg: string) => back({ ...(id ? { u: id } : { u: "new" }), err: msg });
+  // 30 Nov 2026: a problem is reported back to the form (what was typed stays) instead of reloading the page
+  const err = (msg: string) => ({ error: msg });
   const name = field(f, "name"), email = field(f, "email").toLowerCase(), role = field(f, "role"), pw = field(f, "password"), active = f.get("active") === "on";
   if (name.length < 2) return err("Enter the name.");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return err("Enter a valid email address.");
@@ -94,5 +95,5 @@ export async function saveStaff(id: string | null, f: FormData) {
   }
   console.log(`[users] ${me.email} saved ${email}`); // no passwords logged
   revalidatePath("/admin/users"); revalidatePath("/admin/departments");
-  back({ u: uid!, saved: "1" });
+  back({ u: uid!, saved: String(Date.now()) }); // a new value each time: the form is rebuilt and the password field cleared
 }
