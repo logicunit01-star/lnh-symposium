@@ -13,6 +13,8 @@ const monday = (d: Date) => new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * D
 const short = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
 /** Workshop catalogue. `embedded` = inside the register page (no calendar column, no own order panel). */
+const MODE_LABEL: Record<string, string> = { ONSITE: "On-site", ONLINE: "Online", HYBRID: "Hybrid (on-site + online)" };
+
 export function WorkshopCatalog({ items, embedded = false }: { items: WorkshopDTO[]; embedded?: boolean }) {
   // Weeks (Mon–Sun) that contain at least one workshop
   const weeks = useMemo(() => {
@@ -20,7 +22,9 @@ export function WorkshopCatalog({ items, embedded = false }: { items: WorkshopDT
     return starts.map((s, i) => { const a = parse(s), b = new Date(a.getTime() + 6 * DAY); return { key: s, label: `Week ${i + 1}`, range: `${short(a)} – ${short(b)}`, from: s, to: iso(b) }; });
   }, [items]);
   const departments = useMemo(() => [...new Set(items.map((w) => w.department).filter(Boolean))].sort() as string[], [items]);
-  const facilities = useMemo(() => [...new Set(items.map((w) => w.facility).filter(Boolean))].sort() as string[], [items]);
+  // 2 Dec 2026: format and mode filters replace the facility filter
+  const formats = useMemo(() => [...new Set(items.map((w) => w.format).filter(Boolean))].sort() as string[], [items]);
+  const modes = useMemo(() => (["ONSITE", "ONLINE", "HYBRID"] as const).filter((m) => items.some((w) => w.mode === m)), [items]);
   const months = useMemo(() => [...new Set(items.map((w) => w.date.slice(0, 7)))].sort(), [items]);
 
   const [week, setWeek] = useState<string>("all");
@@ -28,7 +32,8 @@ export function WorkshopCatalog({ items, embedded = false }: { items: WorkshopDT
   const [day, setDay] = useState<string | null>(null);
   const [dept, setDept] = useState("");
   const [q, setQ] = useState("");
-  const [fac, setFac] = useState("");
+  const [fmt, setFmt] = useState("");
+  const [mode, setMode] = useState("");
   const [month, setMonth] = useState(months[0] ?? iso(new Date()).slice(0, 7));
   const [filtersOpen, setFiltersOpen] = useState(false);
 
@@ -37,10 +42,10 @@ export function WorkshopCatalog({ items, embedded = false }: { items: WorkshopDT
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const hay = (w: WorkshopDTO) => [w.code, w.title, w.description, w.department, w.track, w.hall, w.building, ...w.faculty.map((f) => f.name)].filter(Boolean).join(" ").toLowerCase();
   const shown = items.filter((w) =>
-    (!wk || (w.date >= wk.from && w.date <= wk.to)) && (!day || w.date === day) && (!dept || w.department === dept) && (!fac || w.facility === fac) && (!words.length || matchesAll(hay(w), words)));
+    (!wk || (w.date >= wk.from && w.date <= wk.to)) && (!day || w.date === day) && (!dept || w.department === dept) && (!fmt || w.format === fmt) && (!mode || w.mode === mode) && (!words.length || matchesAll(hay(w), words)));
   const datesWith = new Set(items.map((w) => w.date));
-  const reset = () => { setWeek("all"); setDay(null); setDept(""); setFac(""); setQ(""); };
-  const active = [week !== "all", !!day, !!dept, !!fac].filter(Boolean).length;
+  const reset = () => { setWeek("all"); setDay(null); setDept(""); setFmt(""); setMode(""); setQ(""); };
+  const active = [week !== "all", !!day, !!dept, !!fmt, !!mode].filter(Boolean).length;
 
   // calendar grid for selected month
   const [y, m] = month.split("-").map(Number);
@@ -81,8 +86,11 @@ export function WorkshopCatalog({ items, embedded = false }: { items: WorkshopDT
       <label><span className="label">Department</span>
         <select className="input" value={dept} onChange={(e) => setDept(e.target.value)}><option value="">All departments</option>{departments.map((d) => <option key={d}>{d}</option>)}</select>
       </label>
-      <label><span className="label">Facility</span>
-        <select className="input" value={fac} onChange={(e) => setFac(e.target.value)}><option value="">All facilities</option>{facilities.map((d) => <option key={d}>{d}</option>)}</select>
+      <label><span className="label">Format</span>
+        <select className="input" value={fmt} onChange={(e) => setFmt(e.target.value)}><option value="">All formats</option>{formats.map((d) => <option key={d}>{d}</option>)}</select>
+      </label>
+      <label><span className="label">Mode</span>
+        <select className="input" value={mode} onChange={(e) => setMode(e.target.value)}><option value="">All modes</option>{modes.map((m) => <option key={m} value={m}>{MODE_LABEL[m]}</option>)}</select>
       </label>
     </div>
   );
