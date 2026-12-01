@@ -16,8 +16,9 @@ import { appUrl, fmtTime24 } from "./utils";
  * - no theme week, category or seats left; the theme tagline and the footer (email, phone, website) stay
  * - dates "1st Jan, 2027" / "14th - 15th Jan, 2027"; the venue prints the room once ("Hall E, College of Nursing")
  * - only the organizing department
- * 1 Dec 2026: A4 portrait only (decision of 1 Dec). LNH: logo and "9th LNH Symposium" on one line, the dates and theme lines
- * removed, the campus building always visible. Nothing is cut or skipped: long content steps down in size, and when it still does
+ * 1 Dec 2026: A4 width; the height follows the content, at most A4 (a short flyer is a shorter page, not empty space).
+ * Header: LNH logo beside "9th LNH Symposium", with the symposium dates and the theme under it. The campus building is always
+ * visible below the card. Nothing is cut or skipped: long content steps down in size, and when it still does
  * not fit above the building the flyer is marked "does not fit" (staff preview only) and Marketing cannot approve it
  * (workshopFlyerCheck) until the department shortens the text.
  * Drawn on a 1280 x 1810 grid and scaled to A4 (595.28 x 841.89 pt; DM Sans and Poppins embedded in full, so the text stays editable).
@@ -139,8 +140,10 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev): Promise<{ pdf: Uint8Array; 
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
   doc.setTitle(`${clean(w.title)} - flyer`); doc.setAuthor("Liaquat National Hospital"); doc.setSubject(ev.name); doc.setCreator("9th LNH Symposium portal");
-  const W = 1280, H = 1810; // drawn on a 1280-wide grid with the A4 shape (1 : 1.414), scaled to A4 at the end
-  const page = doc.addPage([W, H]);
+  // drawn on a 1280-wide grid; the height follows the content, at most A4 (1 : 1.414), and is scaled to A4 width at the end
+  const W = 1280, HMAX = 1810;
+  let H = HMAX;
+  const page = doc.addPage([W, HMAX]);
   const [light, reg, med, bold, pop] = await Promise.all(["DMSans_300Light.ttf", "DMSans_400Regular.ttf", "DMSans_500Medium.ttf", "DMSans_700Bold.ttf", "Poppins-Bold.ttf"]
     .map((f) => doc.embedFont(A[f], { subset: false })));
   const NAVY = hex("#232667"), RED = hex("#B72025"), BLUE = hex("#0089BF"), CYAN = hex("#00B8D7"), GREY = hex("#5C6B8C"), BODY = hex("#2A3557"), LINE = hex("#DCE6F0"), WHITE = rgb(1, 1, 1);
@@ -165,26 +168,30 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev): Promise<{ pdf: Uint8Array; 
     for (const d of ICONS[name]) page.drawSvgPath(d, { x: x + 9.5, y: Y(top + 9.5), scale: 21 / 24, borderColor: BLUE, borderWidth: 1.9 * 24 / 21, borderLineCap: 1 as never });
   };
 
-  // ---------- background (white to sky blue) and the campus scene (behind the card) ----------
-  const stops: [number, number[]][] = [[0, [248, 251, 253]], [0.4, [244, 248, 251]], [0.62, [233, 242, 248]], [0.82, [188, 215, 233]], [1, [165, 201, 223]]];
-  const colAt = (t: number) => { let i = 0; while (i < stops.length - 2 && t > stops[i + 1][0]) i++; const [t0, c0] = stops[i], [t1, c1] = stops[i + 1]; const k = (t - t0) / (t1 - t0); return rgb(...(c0.map((c, j) => (c + (c1[j] - c) * k) / 255) as [number, number, number])); };
-  for (let i = 0; i < 200; i++) page.drawRectangle({ x: 0, y: H - (i + 1) * (H / 200), width: W, height: H / 200 + 0.8, color: colAt(i / 199) });
+  // ---------- sizes of the campus scene and the header (drawn once the page height is known) ----------
   const scene = await doc.embedPng(A["campus-scene.png"]);
   const sw = 720, sh = sw * scene.height / scene.width;
-  page.drawImage(scene, { x: (W - sw) / 2, y: 86, width: sw, height: sh });
-  const sceneTop = H - 86 - sh; // the card always stops above the building (LNH, 1 Dec 2026)
-
-  // ---------- header: LNH logo and "9th LNH Symposium" on one line (LNH, 1 Dec 2026: no dates or theme lines) ----------
+  // header: LNH logo | "9th LNH Symposium" with the dates and the theme under it (1 Dec 2026)
   const logo = await doc.embedPng(A["lnh-logo.png"]);
   const [titleArt] = await doc.embedPdf(A["symposium-title.pdf"]);
-  const lh = 104, lw = lh * logo.width / logo.height;        // the logo image has a transparent margin around it
-  const taH = 62, taW = taH * titleArt.width / titleArt.height;
-  const gap = 18, hx = (W - (lw + gap + taW)) / 2, hTop = 40, hH = Math.max(lh, taH);
-  page.drawImage(logo, { x: hx, y: Y(hTop + (hH + lh) / 2), width: lw, height: lh });
-  page.drawPage(titleArt, { x: hx + lw + gap, y: Y(hTop + (hH + taH) / 2 + 4), width: taW, height: taH });
+  // same letter height for "Liaquat National Hospital" and "9th LNH Symposium" (1 Dec 2026): capitals 26/123 of the logo
+  // image height and 0.708 of the title artwork height, both 28 units here
+  const CAP = 28, lh = CAP * 123 / 26, lw = lh * logo.width / logo.height;
+  const taH = CAP / 0.708, taW = taH * titleArt.width / titleArt.height;
+  const days = (ev.eventDays?.length ? ev.eventDays : ["2027-01-29", "2027-01-30", "2027-01-31"]).map((d) => pkParts(new Date(`${d}T12:00:00+05:00`)));
+  const dRuns: [string, boolean][] = [];
+  days.forEach((d, i) => dRuns.push([String(d.day), false], [ord(d.day), true], [i === days.length - 1 ? ", " : i === days.length - 2 ? " & " : ", ", false]));
+  const lastDay = days[days.length - 1];
+  dRuns.push([`${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][lastDay.m - 1]} ${lastDay.y}`, false]);
+  const [themeA, themeB] = ev.mainTheme.includes(":") ? ev.mainTheme.split(/:\s*/) : [ev.mainTheme, ""];
+  const conv = (themeB ?? "").match(/^(Convergence of)\s+(.*)$/i);
+  const theme1 = clean(conv ? `${themeA}: ${conv[1]}` : `${themeA}${themeB ? ":" : ""}`), caps = clean(conv ? conv[2] : themeB).toUpperCase();
+  const gap = 26, hTop = 30, colW = Math.max(taW, 440), hx = (W - (lw + gap + colW)) / 2, colC = hx + lw + gap + colW / 2;
+  const dBase = hTop + taH + 27, t1Base = dBase + (theme1 ? 26 : 0), capsBase = t1Base + (caps ? 23 : 0);
+  const hH = capsBase + 8 - hTop;
 
   // ---------- card content is laid out first (heights), then drawn ----------
-  const cardX = 70, cardW = 1140, cardTop = hTop + hH + 30, inL = cardX + 39, inR = cardX + cardW - 39; // 109 .. 1171
+  const cardX = 70, cardW = 1140, cardTop = hTop + hH + 26, inL = cardX + 39, inR = cardX + cardW - 39; // 109 .. 1171
   const leftW = 800, qrX = inR - 236;
 
   // pills: PRE-SYMPOSIUM WORKSHOP + format · mode
@@ -232,7 +239,7 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev): Promise<{ pdf: Uint8Array; 
   const initials = (n: string) => { const p = n.replace(/^(?:(?:prof|dr|mr|ms|mrs|miss|assoc|asst|engr)(?:\.\s*|\s+))+/i, "").replace(/[^A-Za-z\s-]/g, " ").split(/\s+/).filter(Boolean); return ((p[0]?.[0] ?? "") + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase() || "•"; };
 
   // the layout at a given size step; everything is shown in full, and the card must end above the campus building
-  const maxBottom = sceneTop + 24;
+  const maxBottom = HMAX - 86 - sh + 24; // on a full A4 page the card ends just above the building
   const orgLines = (z: number) => [clean(w.organiser), clean(w.department)].filter(Boolean).map((v) => wrapLines(v, bold, z, rW));
   type Plan = { hz: number; wz: number; dz: number; hi: string[][]; who: string[][]; org: string[][]; cols: number; detail: string[][]; names: string[][]; rows: number[]; facTop: number; bottom: number };
   const plan = (hz: number, dz: number, wz: number): Plan => {
@@ -264,6 +271,19 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev): Promise<{ pdf: Uint8Array; 
     fitRes.message = `The text is too long for the A4 flyer by about ${lines} line${lines === 1 ? "" : "s"}. Ask the department to shorten it on Form A; the longest parts are ${big}.`;
   }
   const cardBottom = P.bottom;
+
+  // ---------- page height: as the content needs, at most A4 (1 Dec 2026); then the background, building and header ----------
+  H = fitOk ? Math.min(HMAX, Math.ceil(cardBottom - 24 + sh + 86)) : HMAX;
+  page.setSize(W, H);
+  const stops: [number, number[]][] = [[0, [248, 251, 253]], [0.4, [244, 248, 251]], [0.62, [233, 242, 248]], [0.82, [188, 215, 233]], [1, [165, 201, 223]]];
+  const colAt = (t: number) => { let i = 0; while (i < stops.length - 2 && t > stops[i + 1][0]) i++; const [t0, c0] = stops[i], [t1, c1] = stops[i + 1]; const k = (t - t0) / (t1 - t0); return rgb(...(c0.map((c, j) => (c + (c1[j] - c) * k) / 255) as [number, number, number])); };
+  for (let i = 0; i < 200; i++) page.drawRectangle({ x: 0, y: H - (i + 1) * (H / 200), width: W, height: H / 200 + 0.8, color: colAt(i / 199) });
+  page.drawImage(scene, { x: (W - sw) / 2, y: 86, width: sw, height: sh });
+  page.drawImage(logo, { x: hx, y: Y(hTop + (hH + lh) / 2), width: lw, height: lh });
+  page.drawPage(titleArt, { x: colC - taW / 2, y: Y(hTop + taH), width: taW, height: taH });
+  drawRuns(dRuns, colC - runsW(dRuns, reg, 21) / 2, dBase, 21, reg);
+  if (theme1) centre(theme1, colC, t1Base, fit(theme1, light, 16.5, 12, colW + 40), light);
+  if (caps) centre(caps, colC, capsBase, fit(caps, med, 17, 12, colW + 40, 2.8), med, NAVY, 2.8);
 
   // ---------- draw the card ----------
   rr(cardX, cardTop, cardW, cardBottom - cardTop, 30, { color: WHITE, opacity: 0.93, borderColor: hex("#CFE1EF"), borderWidth: 1.5 });
@@ -362,6 +382,6 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev): Promise<{ pdf: Uint8Array; 
     centre("PREVIEW ONLY: DOES NOT FIT ON THE A4 FLYER, SHORTEN THE TEXT ON FORM A", W / 2, 21, 15, bold, WHITE, 1);
   }
 
-  page.scale(595.28 / W, 841.89 / H); // A4 portrait
+  page.scale(595.28 / W, 595.28 / W); // A4 width; the height is A4 at most (841.89 pt)
   return { pdf: await doc.save(), fit: fitRes };
 }
