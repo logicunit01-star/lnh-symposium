@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { and, asc, eq } from "drizzle-orm";
-import { CheckCircle2, ExternalLink, MessageSquareWarning } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ExternalLink, MessageSquareWarning } from "lucide-react";
 import { db, schema as s } from "@/lib/db";
 import { requirePerm } from "@/lib/auth";
 import { PageTitle } from "@/components/admin/ui";
 import { cn, fmtDate, fmtDateTime, fmtTime24 } from "@/lib/utils";
 import { reviewFlyer } from "../workshops/actions";
+import { getEvent } from "@/lib/event";
+import { flyerInput, workshopFlyerCheck } from "@/lib/flyer-workshop";
 
 export const metadata = { title: "Flyer review" };
 
@@ -23,6 +25,9 @@ export default async function Flyers({ searchParams }: { searchParams: { w?: str
   const list = rows.filter((r) => !filter || (r.flyerStatus ?? "PENDING") === filter);
   const sel = rows.find((r) => r.id === searchParams.w) ?? list.find((r) => (r.flyerStatus ?? "PENDING") === "PENDING") ?? list[0];
   const count = (k: string) => rows.filter((r) => (r.flyerStatus ?? "PENDING") === k).length;
+  // 1 Dec 2026: the A4 flyer shows everything in full; one whose text does not fit above the building cannot be approved
+  const [selVenue] = sel?.venueId ? await db.select().from(s.venues).where(eq(s.venues.id, sel.venueId)) : [];
+  const fit = sel ? await workshopFlyerCheck(flyerInput(sel, selVenue), await getEvent()) : null;
 
   return (
     <>
@@ -60,13 +65,19 @@ export default async function Flyers({ searchParams }: { searchParams: { w?: str
                   </div>
                   <a href={`/workshops/${sel.slug}/flyer`} target="_blank" className="a-btn-ghost"><ExternalLink className="h-4 w-4" />Open PDF</a>
                 </div>
+                {fit && !fit.ok && (
+                  <p role="alert" className="mt-4 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-800">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>{fit.message} Until then this flyer cannot be approved; use Request changes to send it back.</span>
+                  </p>
+                )}
+                {searchParams.err === "fit" && fit?.ok && <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-amber-800">The text has been shortened since; you can approve it now.</p>}
                 <form action={reviewFlyer.bind(null, sel.id)} className="mt-4 flex flex-wrap items-end gap-2">
                   <div className="min-w-[260px] flex-1"><label className="a-label">Note to the workshop committee (required when asking for changes)</label><input name="note" className="a-input" placeholder="e.g. Use the full faculty title; shorten the description" /></div>
-                  <button name="flyer" value="APPROVED" className="a-btn-primary"><CheckCircle2 className="h-4 w-4" />Approve flyer</button>
+                  <button name="flyer" value="APPROVED" disabled={!!fit && !fit.ok} className="a-btn-primary disabled:cursor-not-allowed disabled:opacity-50"><CheckCircle2 className="h-4 w-4" />Approve flyer</button>
                   <button name="flyer" value="CHANGES" className="a-btn-ghost text-rose-600"><MessageSquareWarning className="h-4 w-4" />Request changes</button>
                 </form>
               </div>
-              <div className="a-card overflow-hidden"><iframe title={`Flyer for ${sel.title}`} src={`/workshops/${sel.slug}/flyer#view=FitH`} className="h-[1100px] w-full bg-slate-200" /></div>
+              <div className="a-card overflow-hidden"><iframe title={`Flyer for ${sel.title}`} src={`/workshops/${sel.slug}/flyer#view=FitH`} className="h-[1250px] w-full bg-slate-200" /></div>
             </div>
           )}
         </div>

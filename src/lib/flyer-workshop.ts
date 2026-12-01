@@ -16,8 +16,11 @@ import { appUrl, fmtTime24 } from "./utils";
  * - no theme week, category or seats left; the theme tagline and the footer (email, phone, website) stay
  * - dates "1st Jan, 2027" / "14th - 15th Jan, 2027"; the venue prints the room once ("Hall E, College of Nursing")
  * - only the organizing department
- * Drawn on a 1280 x 1600 grid and scaled to 1080 x 1350 pt (DM Sans and Poppins embedded in full, so the text stays editable).
- * Long content steps down in size; when it still does not fit, the last lines are shortened with "...".
+ * 1 Dec 2026: A4 portrait only (decision of 1 Dec). LNH: logo and "9th LNH Symposium" on one line, the dates and theme lines
+ * removed, the campus building always visible. Nothing is cut or skipped: long content steps down in size, and when it still does
+ * not fit above the building the flyer is marked "does not fit" (staff preview only) and Marketing cannot approve it
+ * (workshopFlyerCheck) until the department shortens the text.
+ * Drawn on a 1280 x 1810 grid and scaled to A4 (595.28 x 841.89 pt; DM Sans and Poppins embedded in full, so the text stays editable).
  */
 export type WorkshopFlyer = {
   slug: string; title: string; department: string | null; format: string | null; mode?: string | null; organiser?: string | null;
@@ -98,11 +101,6 @@ function wrapLines(text: string, font: PDFFont, size: number, max: number) {
   if (cur) out.push(cur);
   return out;
 }
-const ellipsize = (line: string, font: PDFFont, size: number, max: number) => {
-  let s = line.replace(/[\s,;:.-]+$/, "");
-  while (s && font.widthOfTextAtSize(`${s}...`, size) > max) s = s.slice(0, -1).trimEnd();
-  return `${s}...`;
-};
 
 
 const WEEKDAY = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Karachi", weekday: "long" }).format(d);
@@ -116,12 +114,32 @@ const ICONS: Record<string, string[]> = {
   seats: ["M12.2 8 A3.2 3.2 0 1 1 5.8 8 A3.2 3.2 0 1 1 12.2 8 Z", "M3 20 C3 16.7 5.7 14 9 14 C12.3 14 15 16.7 15 20", "M19.5 9 A2.5 2.5 0 1 1 14.5 9 A2.5 2.5 0 1 1 19.5 9 Z", "M16 14.2 C18.9 14.3 21 16.8 21 20"],
 };
 
-export async function workshopFlyerPdf(w: WorkshopFlyer, ev: Ev) {
+export type FlyerFit = { ok: boolean; message: string };
+/** The flyer PDF (A4). A flyer that does not fit is still drawn for the staff preview, with a red "does not fit" notice. */
+export async function workshopFlyerPdf(w: WorkshopFlyer, ev: Ev) { return (await buildFlyer(w, ev)).pdf; }
+/** Does the content fit on the A4 flyer above the campus building, with nothing cut? (checked before Marketing approves) */
+export async function workshopFlyerCheck(w: WorkshopFlyer, ev: Ev): Promise<FlyerFit> { return (await buildFlyer(w, ev)).fit; }
+/** The flyer input from a workshop record and its venue */
+export function flyerInput(w: {
+  slug: string; title: string; department: string | null; format: string | null; mode: string | null; organiser: string | null; startsAt: Date; endsAt: Date;
+  days: number | null; hall: string | null; workshopNo: string | null; capacity: number | null; fee: number; leadFaculty: string | null; facultyDegrees: string | null;
+  objectives: string | null; targetAudience: string | null; facilitatorNames: string[] | null; facilitatorAffiliations?: (string | null)[] | null;
+}, v?: { name: string | null; building: string | null } | null): WorkshopFlyer {
+  return {
+    slug: w.slug, title: w.title, department: w.department, format: w.format, mode: w.mode, organiser: w.organiser,
+    startsAt: w.startsAt, endsAt: w.endsAt, days: w.days ?? 1, venueName: v?.name ?? w.hall, building: v?.building ?? null, workshopNo: w.workshopNo,
+    capacity: w.capacity, fee: w.fee, leadFaculty: w.leadFaculty, facultyDegrees: w.facultyDegrees,
+    objectives: w.objectives, targetAudience: w.targetAudience,
+    facilitators: (w.facilitatorNames ?? []).map((name, i) => ({ name, affiliation: w.facilitatorAffiliations?.[i] ?? null })),
+  };
+}
+
+async function buildFlyer(w: WorkshopFlyer, ev: Ev): Promise<{ pdf: Uint8Array; fit: FlyerFit }> {
   const A = await load();
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
   doc.setTitle(`${clean(w.title)} - flyer`); doc.setAuthor("Liaquat National Hospital"); doc.setSubject(ev.name); doc.setCreator("9th LNH Symposium portal");
-  const W = 1280, H = 1600; // drawn on the template's grid, scaled to 1080 x 1350 at the end
+  const W = 1280, H = 1810; // drawn on a 1280-wide grid with the A4 shape (1 : 1.414), scaled to A4 at the end
   const page = doc.addPage([W, H]);
   const [light, reg, med, bold, pop] = await Promise.all(["DMSans_300Light.ttf", "DMSans_400Regular.ttf", "DMSans_500Medium.ttf", "DMSans_700Bold.ttf", "Poppins-Bold.ttf"]
     .map((f) => doc.embedFont(A[f], { subset: false })));
@@ -152,31 +170,21 @@ export async function workshopFlyerPdf(w: WorkshopFlyer, ev: Ev) {
   const colAt = (t: number) => { let i = 0; while (i < stops.length - 2 && t > stops[i + 1][0]) i++; const [t0, c0] = stops[i], [t1, c1] = stops[i + 1]; const k = (t - t0) / (t1 - t0); return rgb(...(c0.map((c, j) => (c + (c1[j] - c) * k) / 255) as [number, number, number])); };
   for (let i = 0; i < 200; i++) page.drawRectangle({ x: 0, y: H - (i + 1) * (H / 200), width: W, height: H / 200 + 0.8, color: colAt(i / 199) });
   const scene = await doc.embedPng(A["campus-scene.png"]);
-  const sw = 640, sh = sw * scene.height / scene.width;
+  const sw = 720, sh = sw * scene.height / scene.width;
   page.drawImage(scene, { x: (W - sw) / 2, y: 86, width: sw, height: sh });
+  const sceneTop = H - 86 - sh; // the card always stops above the building (LNH, 1 Dec 2026)
 
-  // ---------- header: LNH logo, 9th LNH Symposium, dates, theme tagline ----------
+  // ---------- header: LNH logo and "9th LNH Symposium" on one line (LNH, 1 Dec 2026: no dates or theme lines) ----------
   const logo = await doc.embedPng(A["lnh-logo.png"]);
-  const lw = 432, lh = lw * logo.height / logo.width;
-  page.drawImage(logo, { x: (W - lw) / 2, y: Y(30 + lh), width: lw, height: lh });
   const [titleArt] = await doc.embedPdf(A["symposium-title.pdf"]);
-  const taW = 516, taH = taW * titleArt.height / titleArt.width, taTop = 30 + lh + 12;
-  page.drawPage(titleArt, { x: (W - taW) / 2, y: Y(taTop + taH), width: taW, height: taH });
-  const days = (ev.eventDays?.length ? ev.eventDays : ["2027-01-29", "2027-01-30", "2027-01-31"]).map((d) => pkParts(new Date(`${d}T12:00:00+05:00`)));
-  const dRuns: [string, boolean][] = [];
-  days.forEach((d, i) => dRuns.push([String(d.day), false], [ord(d.day), true], [i === days.length - 1 ? ", " : i === days.length - 2 ? " & " : ", ", false]));
-  const last = days[days.length - 1];
-  dRuns.push([`${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][last.m - 1]} ${last.y}`, false]);
-  const dBase = taTop + taH + 30;
-  drawRuns(dRuns, (W - runsW(dRuns, reg, 25)) / 2, dBase, 25, reg);
-  const [themeA, themeB] = ev.mainTheme.includes(":") ? ev.mainTheme.split(/:\s*/) : [ev.mainTheme, ""];
-  const conv = (themeB ?? "").match(/^(Convergence of)\s+(.*)$/i);
-  centre(clean(conv ? `${themeA}: ${conv[1]}` : `${themeA}${themeB ? ":" : ""}`), W / 2, dBase + 36, 18, light);
-  const caps = clean(conv ? conv[2] : themeB).toUpperCase();
-  if (caps) centre(caps, W / 2, dBase + 63, fit(caps, med, 18.5, 13, 900, 3.2), med, NAVY, 3.2);
+  const lh = 104, lw = lh * logo.width / logo.height;        // the logo image has a transparent margin around it
+  const taH = 62, taW = taH * titleArt.width / titleArt.height;
+  const gap = 18, hx = (W - (lw + gap + taW)) / 2, hTop = 40, hH = Math.max(lh, taH);
+  page.drawImage(logo, { x: hx, y: Y(hTop + (hH + lh) / 2), width: lw, height: lh });
+  page.drawPage(titleArt, { x: hx + lw + gap, y: Y(hTop + (hH + taH) / 2 + 4), width: taW, height: taH });
 
   // ---------- card content is laid out first (heights), then drawn ----------
-  const cardX = 70, cardW = 1140, cardTop = 312, inL = cardX + 39, inR = cardX + cardW - 39; // 109 .. 1171
+  const cardX = 70, cardW = 1140, cardTop = hTop + hH + 30, inL = cardX + 39, inR = cardX + cardW - 39; // 109 .. 1171
   const leftW = 800, qrX = inR - 236;
 
   // pills: PRE-SYMPOSIUM WORKSHOP + format · mode
@@ -186,7 +194,6 @@ export async function workshopFlyerPdf(w: WorkshopFlyer, ev: Ev) {
   // title: Poppins Bold 33, up to 3 lines (steps down to 26)
   let ts = 33, tl = wrapLines(w.title, pop, ts, leftW - 10);
   while (tl.length > 2 && ts > 26) { ts -= 1; tl = wrapLines(w.title, pop, ts, leftW - 10); }
-  if (tl.length > 3) tl = [...tl.slice(0, 2), ellipsize(tl.slice(2).join(" "), pop, ts, leftW - 10)];
   const titleTop = cardTop + 30 + 38 + 22; // below the pills
   const titleBottom = titleTop + tl.length * ts * 1.12;
   const factsTop = titleBottom + 22 + 1.5 + 20;
@@ -204,7 +211,7 @@ export async function workshopFlyerPdf(w: WorkshopFlyer, ev: Ev) {
     { icon: "seats", label: "SEAT CAP", value: w.capacity != null ? String(w.capacity) : "-" },
   ];
   const colX = [inL, inL + 269, inL + 539], valW = 205;
-  const factLines = facts.map((f) => (typeof f.value === "string" ? (() => { const l = wrapLines(f.value, bold, 20, valW); return l.length > 3 ? [l[0], l[1], ellipsize(l.slice(2).join(" "), bold, 20, valW)] : l; })() : null));
+  const factLines = facts.map((f) => (typeof f.value === "string" ? wrapLines(f.value, bold, 20, valW) : null));
   const factH = (i: number) => 18 + (factLines[i]?.length ?? 1) * 23 + (facts[i].sub ? 20 : 0);
   const row1 = Math.max(factH(0), factH(1), factH(2)), row2 = Math.max(factH(3), factH(4), factH(5));
   const factsBottom = factsTop + row1 + 26 + row2;
@@ -224,34 +231,38 @@ export async function workshopFlyerPdf(w: WorkshopFlyer, ev: Ev) {
   ];
   const initials = (n: string) => { const p = n.replace(/^(?:(?:prof|dr|mr|ms|mrs|miss|assoc|asst|engr)(?:\.\s*|\s+))+/i, "").replace(/[^A-Za-z\s-]/g, " ").split(/\s+/).filter(Boolean); return ((p[0]?.[0] ?? "") + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase() || "•"; };
 
-  // the layout at a given size step; the card may grow down over the campus scene, never past the footer
-  const maxBottom = H - 70;
-  type Plan = { hz: number; hi: string[][]; who: string[][]; cols: number; dz: number; detail: string[][]; rows: number[]; facTop: number; bottom: number };
-  const plan = (hz: number, dz: number, cols: number, detailMax: number, hiMax: number): Plan => {
-    const numW = 38, hl = hiItems.map((t) => wrapLines(t, reg, hz, hlW - numW));
-    const who = whoItems.map((t) => wrapLines(t, reg, 16.5, rW - 16));
-    const rightH = 24 + who.reduce((a, l) => a + l.length * 24.75, 0) + (clean(w.organiser) ? 22 + 50 : 0) + (clean(w.department) ? 18 + 50 : 0);
-    // cap the highlight lines in total (the last kept item ends with "..."); never below what fits beside the right column anyway
-    let budget = Math.max(hiMax, Math.floor((rightH - 24) / (hz * 1.3 + 1.5))), hi: string[][] = [];
-    for (const l of hl) { if (budget <= 0) break; if (l.length <= budget) { hi.push(l); budget -= l.length; } else { hi.push([...l.slice(0, budget - 1), ellipsize(l.slice(budget - 1).join(" "), reg, hz, hlW - numW)]); budget = 0; } }
+  // the layout at a given size step; everything is shown in full, and the card must end above the campus building
+  const maxBottom = sceneTop + 24;
+  const orgLines = (z: number) => [clean(w.organiser), clean(w.department)].filter(Boolean).map((v) => wrapLines(v, bold, z, rW));
+  type Plan = { hz: number; wz: number; dz: number; hi: string[][]; who: string[][]; org: string[][]; cols: number; detail: string[][]; names: string[][]; rows: number[]; facTop: number; bottom: number };
+  const plan = (hz: number, dz: number, wz: number): Plan => {
+    const numW = 38, cols = 3, hi = hiItems.map((t) => wrapLines(t, reg, hz, hlW - numW));
+    const who = whoItems.map((t) => wrapLines(t, reg, wz, rW - 16)), org = orgLines(wz + 1);
+    const rightH = 24 + who.reduce((a, l) => a + l.length * wz * 1.5, 0) + org.reduce((a, l) => a + 22 + 34 + (l.length - 1) * (wz + 1) * 1.25 + 16, 0);
     const hiH = 24 + hi.reduce((a, l) => a + l.length * hz * 1.3 + 3, 0);
     const facTop = secTop + Math.max(hiH, rightH) + 16 + 1.5 + 18;
     const cw = (inR - inL - (cols - 1) * 14) / cols, textW = cw - 32 - 46 - 14;
-    const detail = people.map((p, i) => { if (!p.detail) return []; const l = wrapLines(p.detail, reg, dz, textW); const max = i === 0 && w.leadFaculty ? Math.max(2, detailMax) : detailMax; // the director keeps the degrees
-      return l.length <= max ? l : max <= 0 ? [] : [...l.slice(0, max - 1), ellipsize(l.slice(max - 1).join(" "), reg, dz, textW)]; });
-    const nameLines = people.map((p) => Math.min(2, wrapLines(p.name, bold, 17.5, textW).length));
+    const detail = people.map((p) => (p.detail ? wrapLines(p.detail, reg, dz, textW) : []));
+    const names = people.map((p) => wrapLines(p.name, bold, 17.5, textW));
     const rows: number[] = [];
-    for (let i = 0; i < people.length; i += cols) rows.push(Math.max(96, ...people.slice(i, i + cols).map((_, k) => 32 + nameLines[i + k] * 21 + 18 + detail[i + k].length * dz * 1.35)));
+    for (let i = 0; i < people.length; i += cols) rows.push(Math.max(96, ...people.slice(i, i + cols).map((_, k) => 32 + names[i + k].length * 21 + 18 + detail[i + k].length * dz * 1.35)));
     const bottom = facTop + 26 + 14 + rows.reduce((a, h) => a + h + 14, 0) - 14 + 30;
-    return { hz, hi, who, cols, dz, detail, rows, facTop, bottom: people.length ? bottom : facTop };
+    return { hz, wz, dz, hi, who, org, cols, detail, names, rows, facTop, bottom: people.length ? bottom : facTop };
   };
-  // step down: smaller text, then fewer lines per affiliation, then fewer highlight lines (the last one kept ends with "...")
-  const tries: [number, number, number, number, number][] = [
-    [14.5, 13.5, 3, 6, 99], [14.5, 13, 3, 4, 99], [14.5, 12.5, 3, 3, 99], [14, 12.5, 3, 3, 99], [13.5, 12, 3, 3, 99], [13.5, 12, 3, 2, 99],
-    [13, 12, 3, 2, 14], [13, 11.5, 3, 2, 12], [12.5, 11.5, 3, 2, 10], [12.5, 11.5, 3, 1, 8], [12, 11, 3, 1, 6], [12, 11, 3, 0, 4],
-  ];
+  // step down the text size until it fits; nothing is cut
+  const tries: [number, number, number][] = [[15, 13.5, 16.5], [14.5, 13.5, 16.5], [14.5, 13, 16], [14, 13, 16], [14, 12.5, 15.5], [13.5, 12.5, 15], [13.5, 12, 15], [13, 12, 14.5]];
   let P = plan(...tries[0]);
   for (const t of tries) { P = plan(...t); if (P.bottom <= maxBottom) break; }
+  const fitOk = P.bottom <= maxBottom;
+  const fitRes: FlyerFit = { ok: fitOk, message: "" };
+  if (!fitOk) {
+    const words = (t?: string | null) => clean(t).split(" ").filter(Boolean).length;
+    const lines = Math.ceil((P.bottom - maxBottom) / 20);
+    const parts: [string, number][] = [["educational objectives", words(w.objectives)], ["target audience", words(w.targetAudience)],
+      ["facilitator affiliations", people.slice(w.leadFaculty ? 1 : 0).reduce((a, p) => a + words(p.detail), 0)], ["Workshop Director degrees", words(w.facultyDegrees)], ["title", words(w.title)]];
+    const big = parts.filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${k}: ${n} words`).join("; ");
+    fitRes.message = `The text is too long for the A4 flyer by about ${lines} line${lines === 1 ? "" : "s"}. Ask the department to shorten it on Form A; the longest parts are ${big}.`;
+  }
   const cardBottom = P.bottom;
 
   // ---------- draw the card ----------
@@ -298,19 +309,18 @@ export async function workshopFlyerPdf(w: WorkshopFlyer, ev: Ev) {
   });
   // Who should attend, organising person, organizing department
   text("WHO SHOULD ATTEND", rX, secTop + 11, 14.5, bold, BLUE, 2.2);
-  let ry = secTop + 24 + 17;
+  let ry = secTop + 24 + P.wz;
   P.who.forEach((lines) => {
     page.drawRectangle({ x: rX, y: Y(ry - 5.5), width: 7, height: 7, color: CYAN });
-    lines.forEach((l, k) => text(l, rX + 16, ry + k * 24.75, 16.5, reg, BODY));
-    ry += lines.length * 24.75;
+    lines.forEach((l, k) => text(l, rX + 16, ry + k * P.wz * 1.5, P.wz, reg, BODY));
+    ry += lines.length * P.wz * 1.5;
   });
-  const block = (label: string, value: string) => {
-    ry += 22; text(label, rX, ry + 10, 13, bold, GREY, 2);
-    const v = wrapLines(value, bold, 17.5, rW)[0] ?? ""; text(v, rX, ry + 34, fit(v, bold, 17.5, 13, rW), bold);
-    ry += 50;
-  };
-  if (clean(w.organiser)) block("ORGANISING PERSON", clean(w.organiser));
-  if (clean(w.department)) block("ORGANIZING DEPARTMENT", clean(w.department));
+  const oz = P.wz + 1, labels = [clean(w.organiser) && "ORGANISING PERSON", clean(w.department) && "ORGANIZING DEPARTMENT"].filter(Boolean) as string[];
+  P.org.forEach((lines, i) => {
+    ry += 22; text(labels[i], rX, ry + 10, 13, bold, GREY, 2);
+    lines.forEach((l, k) => text(l, rX, ry + 34 + k * oz * 1.25, oz, bold));
+    ry += 34 + (lines.length - 1) * oz * 1.25 + 16;
+  });
 
   // Faculty
   if (people.length) {
@@ -330,9 +340,9 @@ export async function workshopFlyerPdf(w: WorkshopFlyer, ev: Ev) {
         page.drawCircle({ x: x + 16 + 23, y: Y(rowTop + 16 + 23), size: 22, color: WHITE, borderColor: CYAN, borderWidth: 2 });
         const ini = initials(p.name); centre(ini, x + 39, rowTop + 16 + 29, 16, bold, NAVY);
         const tx = x + 16 + 46 + 14;
-        const nl = wrapLines(p.name, bold, 17.5, textW).slice(0, 2);
+        const nl = P.names[i];
         let ty = rowTop + 32;
-        nl.forEach((l, k) => text(k === 1 && wrapLines(p.name, bold, 17.5, textW).length > 2 ? ellipsize(l, bold, 17.5, textW) : l, tx, ty + k * 21, 17.5, bold));
+        nl.forEach((l, k) => text(l, tx, ty + k * 21, 17.5, bold));
         ty += (nl.length - 1) * 21 + 20;
         text(p.role, tx, ty, 12.5, bold, BLUE, 1.6);
         ty += 4;
@@ -346,6 +356,12 @@ export async function workshopFlyerPdf(w: WorkshopFlyer, ev: Ev) {
   const foot = [clean(ev.contactEmail), clean(ev.contactPhone), `${appUrl().replace(/^https?:\/\//, "")}/workshops`].filter(Boolean).join("   |   ");
   centre(foot, W / 2, H - 28, fit(foot, med, 21, 13, W - 80), med);
 
-  page.scale(1080 / W, 1350 / H); // 1080 x 1350 pt, the size used for social media and the standee
-  return doc.save();
+  // a flyer that does not fit: staff preview only (Marketing cannot approve it), with the reason on top
+  if (!fitRes.ok) {
+    page.drawRectangle({ x: 0, y: H - 30, width: W, height: 30, color: RED });
+    centre("PREVIEW ONLY: DOES NOT FIT ON THE A4 FLYER, SHORTEN THE TEXT ON FORM A", W / 2, 21, 15, bold, WHITE, 1);
+  }
+
+  page.scale(595.28 / W, 841.89 / H); // A4 portrait
+  return { pdf: await doc.save(), fit: fitRes };
 }

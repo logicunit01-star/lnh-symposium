@@ -7,6 +7,7 @@ import { db, schema as s } from "@/lib/db";
 import { requirePerm, staffScope } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { getEvent } from "@/lib/event";
+import { flyerInput, workshopFlyerCheck } from "@/lib/flyer-workshop";
 import { themeWeekOf } from "@/lib/demo-content";
 import { sendEmail, emailLayout } from "@/lib/notify";
 import { appUrl, fmtDate, ymdPk } from "@/lib/utils";
@@ -259,6 +260,12 @@ export async function reviewFlyer(id: string, f: FormData) {
   if (to === "CHANGES" && !note) redirect(`/admin/flyers?w=${id}&err=note`);
   const [w] = await db.select().from(s.sessions).where(eq(s.sessions.id, id));
   if (!w || w.type !== "WORKSHOP" || w.status !== "APPROVED") throw new Error("Not found");
+  // 1 Dec 2026: nothing on the A4 flyer is cut, so a flyer whose text does not fit above the building cannot be approved
+  if (to === "APPROVED") {
+    const [v] = w.venueId ? await db.select().from(s.venues).where(eq(s.venues.id, w.venueId)) : [];
+    const fit = await workshopFlyerCheck(flyerInput(w, v), await getEvent());
+    if (!fit.ok) redirect(`/admin/flyers?w=${id}&err=fit`);
+  }
   await db.update(s.sessions).set({ flyerStatus: to, flyerNote: note ?? null, flyerReviewedBy: u.name, flyerReviewedAt: new Date() }).where(eq(s.sessions.id, id));
   await log(id, u, null, to === "APPROVED" ? "FLYER_APPROVED" : "FLYER_CHANGES", note ?? (to === "APPROVED" ? "Flyer approved by Marketing" : null));
   if (to === "APPROVED" && w.proposedById) {
