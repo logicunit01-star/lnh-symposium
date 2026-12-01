@@ -221,8 +221,11 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
   const titleTop = cardTop + 30 + 38 + 22; // below the pills
   const titleBottom = titleTop + tl.length * ts * 1.12;
   // flyer summary under the title (2 Dec 2026: required on Form A; replaces the Workshop Highlights), its own line breaks kept
-  const SZ = 24, summary = (w.flyerSummary ?? "").split(/\r?\n/).map(clean).filter(Boolean).flatMap((t) => wrapLines(t, reg, SZ, leftW - 10));
-  const summaryBottom = summary.length ? titleBottom + 16 + summary.length * SZ * 1.36 : titleBottom;
+  // one typography for the card (2 Dec 2026): every label DM Sans Medium 17 blue, every value (facts, audience, organiser,
+  // department and the summary) DM Sans Bold 22 navy on a 25.5 line
+  const LZ = 17, LT = 2, VZ = 22, VL = 25.5;
+  const SZ = VZ, summary = (w.flyerSummary ?? "").split(/\r?\n/).map(clean).filter(Boolean).flatMap((t) => wrapLines(t, bold, SZ, leftW - 10));
+  const summaryBottom = summary.length ? titleBottom + 16 + summary.length * VL : titleBottom;
   const factsTop = summaryBottom + 22 + 1.5 + 20;
 
   // facts: 3 columns x 2 rows
@@ -239,7 +242,7 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
   ];
   const colX = [inL, inL + 269, inL + 539], valW = 212;
   const factLines = facts.map((f) => (typeof f.value === "string" ? wrapLines(f.value, bold, 22, valW) : null));
-  const factH = (i: number) => 20 + (factLines[i]?.length ?? 1) * 25.5 + (facts[i].sub ? 21 : 0);
+  const factH = (i: number) => 22 + (factLines[i]?.length ?? 1) * VL + (facts[i].sub ? 21 : 0);
   const row1 = Math.max(factH(0), factH(1), factH(2)), row2 = Math.max(factH(3), factH(4), factH(5));
   const factsBottom = factsTop + row1 + 26 + row2;
   const qrTop = cardTop + 30 + 38 + 16, qrH = 284;
@@ -259,25 +262,25 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
   const initials = (n: string) => { const p = n.replace(/^(?:(?:prof|dr|mr|ms|mrs|miss|assoc|asst|engr)(?:\.\s*|\s+))+/i, "").replace(/[^A-Za-z\s-]/g, " ").split(/\s+/).filter(Boolean); return ((p[0]?.[0] ?? "") + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase() || "•"; };
 
   // the layout at a given size step; everything is shown in full, and the card must end above the campus building
-  const GAP = 18, maxBottom = HMAX - 86 - sh - GAP; // the whole building stays visible below the card (2 Dec 2026)
+  const GAP = 12, maxBottom = HMAX - 80 - sh - GAP; // the whole building stays visible below the card (2 Dec 2026)
   const orgLines = (z: number) => [clean(w.organiser), clean(w.department)].filter(Boolean).map((v) => wrapLines(v, bold, z, rW));
   type Plan = { hz: number; wz: number; dz: number; hi: string[][]; who: string[][]; org: string[][]; cols: number; detail: string[][]; names: string[][]; rows: number[]; facTop: number; bottom: number };
   const plan = (hz: number, dz: number, wz: number): Plan => {
     const cols = 3, hi: string[][] = [];
-    const who = whoItems.map((t) => wrapLines(t, reg, wz, hlW - 16)), org = orgLines(wz + 1.5);
-    const leftH = 28 + who.reduce((a, l) => a + l.length * wz * 1.5, 0);
-    const rightH = org.reduce((a, l) => a + 22 + 40 + (l.length - 1) * (wz + 1.5) * 1.25 + 16, 0) - 22;
+    const who = whoItems.map((t) => wrapLines(t, bold, VZ, hlW - 18)), org = orgLines(VZ);
+    const leftH = 30 + who.reduce((a, l) => a + l.length * VL, 0);
+    const rightH = org.reduce((a, l) => a + 22 + 42 + (l.length - 1) * VL + 16, 0) - 22;
     const facTop = secTop + Math.max(leftH, rightH) + 16 + 1.5 + 18;
     const cw = (inR - inL - (cols - 1) * 14) / cols, textW = cw - 32 - 46 - 14;
     const detail = people.map((p) => (p.detail ? wrapLines(p.detail, reg, dz, textW) : []));
     const names = people.map((p) => wrapLines(p.name, bold, 19, textW));
     const rows: number[] = [];
     for (let i = 0; i < people.length; i += cols) rows.push(Math.max(96, ...people.slice(i, i + cols).map((_, k) => 32 + names[i + k].length * 23 + 20 + detail[i + k].length * dz * 1.35)));
-    const bottom = facTop + 26 + 14 + rows.reduce((a, h) => a + h + 14, 0) - 14 + 30;
+    const bottom = facTop + 26 + 14 + rows.reduce((a, h) => a + h + 14, 0) - 14 + 26;
     return { hz, wz, dz, hi, who, org, cols, detail, names, rows, facTop, bottom: people.length ? bottom : facTop };
   };
   // step down the text size until it fits; nothing is cut
-  const tries: [number, number, number][] = [[15, 15, 18.5], [15, 14.5, 18], [15, 14, 17.5], [15, 13.5, 17], [15, 13, 16.5], [15, 12.5, 16], [15, 12, 15.5]];
+  const tries: [number, number, number][] = [[15, 15, 18.5], [15, 14.5, 18], [15, 14, 17.5], [15, 13.5, 17], [15, 13, 16.5], [15, 12.5, 16], [15, 12, 15.5], [15, 11.5, 15]];
   let P = plan(...tries[0]);
   for (const t of tries) { P = plan(...t); if (P.bottom <= maxBottom) break; }
   const fitOk = P.bottom <= maxBottom, hasSummary = summary.length > 0;
@@ -293,12 +296,12 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
   const cardBottom = P.bottom;
 
   // ---------- page height: as the content needs, at most A4 (1 Dec 2026); then the background, building and header ----------
-  H = fitOk ? Math.min(HMAX, Math.ceil(cardBottom + GAP + sh + 86)) : HMAX;
+  H = fitOk ? Math.min(HMAX, Math.ceil(cardBottom + GAP + sh + 80)) : HMAX;
   page.setSize(W, H);
   const stops: [number, number[]][] = [[0, [248, 251, 253]], [0.4, [244, 248, 251]], [0.62, [233, 242, 248]], [0.82, [188, 215, 233]], [1, [165, 201, 223]]];
   const colAt = (t: number) => { let i = 0; while (i < stops.length - 2 && t > stops[i + 1][0]) i++; const [t0, c0] = stops[i], [t1, c1] = stops[i + 1]; const k = (t - t0) / (t1 - t0); return rgb(...(c0.map((c, j) => (c + (c1[j] - c) * k) / 255) as [number, number, number])); };
   for (let i = 0; i < 200; i++) page.drawRectangle({ x: 0, y: H - (i + 1) * (H / 200), width: W, height: H / 200 + 0.8, color: colAt(i / 199) });
-  page.drawImage(scene, { x: (W - sw) / 2, y: 86, width: sw, height: sh });
+  page.drawImage(scene, { x: (W - sw) / 2, y: 80, width: sw, height: sh });
   page.drawImage(logo, { x: hx, y: Y(hTop + (hH + lh) / 2), width: lw, height: lh });
   page.drawPage(titleArt, { x: colC - taW / 2, y: Y(hTop + taH), width: taW, height: taH });
   drawRuns(dRuns, colC - runsW(dRuns, reg, 22.5) / 2, dBase, 22.5, reg);
@@ -317,15 +320,15 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
     px += pw + 12;
   }
   gradientText(tl, inL, titleTop + ts * 0.86, ts * 1.12, ts, pop); // same gradient as "9th LNH Symposium" (2 Dec 2026)
-  summary.forEach((l, i) => text(l, inL, titleBottom + 16 + SZ * 0.95 + i * SZ * 1.36, SZ, reg, hex("#3D4A68")));
+  summary.forEach((l, i) => text(l, inL, titleBottom + 16 + SZ * 0.9 + i * VL, SZ, bold, NAVY));
   page.drawRectangle({ x: inL, y: Y(summaryBottom + 22 + 1.5), width: leftW + 7, height: 1.5, color: LINE });
 
   facts.forEach((f, i) => {
     const x = colX[i % 3], top = factsTop + (i < 3 ? 0 : row1 + 26);
     icon(f.icon, x, top);
-    text(f.label, x + 54, top + 13, 15, med, BLUE, 1.8);
-    let vy = top + 20 + 20;
-    if (typeof f.value === "string") { for (const l of factLines[i]!) { text(l, x + 54, vy, 22, bold); vy += 25.5; } }
+    text(f.label, x + 54, top + 14, LZ, med, BLUE, LT);
+    let vy = top + 22 + 20;
+    if (typeof f.value === "string") { for (const l of factLines[i]!) { text(l, x + 54, vy, VZ, bold); vy += VL; } }
     else { const z = 22, rz = runsW(f.value, bold, z) > valW ? 19 : z; drawRuns(f.value, x + 54, vy, rz, bold); vy += 25.5; }
     if (f.sub) text(clean(f.sub), x + 54, vy - 2, 15.5, reg, GREY);
   });
@@ -341,27 +344,27 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
 
   page.drawRectangle({ x: inL, y: Y(rule2 + 1.5), width: inR - inL, height: 1.5, color: LINE });
   // Who should attend (left), organising person and organizing department (right)
-  text("WHO SHOULD ATTEND", hlX, secTop + 12, 16, bold, BLUE, 2.2);
-  let wy = secTop + 28 + P.wz;
+  text("WHO SHOULD ATTEND", hlX, secTop + 14, LZ, med, BLUE, LT);
+  let wy = secTop + 30 + VZ * 0.9;
   P.who.forEach((lines) => {
-    page.drawRectangle({ x: hlX, y: Y(wy - 5.5), width: 7, height: 7, color: CYAN });
-    lines.forEach((l, k) => text(l, hlX + 16, wy + k * P.wz * 1.5, P.wz, reg, BODY));
-    wy += lines.length * P.wz * 1.5;
+    page.drawRectangle({ x: hlX, y: Y(wy - 7), width: 8, height: 8, color: CYAN });
+    lines.forEach((l, k) => text(l, hlX + 18, wy + k * VL, VZ, bold, NAVY));
+    wy += lines.length * VL;
   });
   let ry = secTop - 22;
-  const oz = P.wz + 1.5, labels = [clean(w.organiser) && "ORGANISING PERSON", clean(w.department) && "ORGANIZING DEPARTMENT"].filter(Boolean) as string[];
+  const oz = VZ, labels = [clean(w.organiser) && "ORGANISING PERSON", clean(w.department) && "ORGANIZING DEPARTMENT"].filter(Boolean) as string[];
   P.org.forEach((lines, i) => {
-    ry += 22; text(labels[i], rX, ry + 12, 16, bold, BLUE, 2.2);
-    lines.forEach((l, k) => text(l, rX, ry + 40 + k * oz * 1.25, oz, bold));
-    ry += 40 + (lines.length - 1) * oz * 1.25 + 16;
+    ry += 22; text(labels[i], rX, ry + 14, LZ, med, BLUE, LT);
+    lines.forEach((l, k) => text(l, rX, ry + 42 + k * VL, oz, bold, NAVY));
+    ry += 42 + (lines.length - 1) * VL + 16;
   });
 
   // Faculty
   if (people.length) {
     const facTop = P.facTop;
     page.drawRectangle({ x: inL, y: Y(facTop - 18), width: inR - inL, height: 1.5, color: LINE });
-    text("FACULTY", inL, facTop + 19, 16, bold, BLUE, 2.2);
-    const cnt = `${people.length} TRAINER${people.length === 1 ? "" : "S"}`, cntW = tw(cnt, bold, 15, 0.6) + 24, cx0 = inL + tw("FACULTY", bold, 16, 2.2) + 14;
+    text("FACULTY", inL, facTop + 20, LZ, med, BLUE, LT);
+    const cnt = `${people.length} TRAINER${people.length === 1 ? "" : "S"}`, cntW = tw(cnt, bold, 15, 0.6) + 24, cx0 = inL + tw("FACULTY", med, LZ, LT) + 14;
     rr(cx0, facTop, cntW, 28, 14, { color: hex("#EAF2F9") });
     text(cnt, cx0 + 12, facTop + 19.5, 15, bold, NAVY, 0.6);
     const cw = (inR - inL - (P.cols - 1) * 14) / P.cols, textW = cw - 32 - 46 - 14;

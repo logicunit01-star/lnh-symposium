@@ -67,23 +67,50 @@ function Facilitators({ init }: { init: WorkshopInitial }) {
 
 /** 2 Dec 2026: preview the flyer from what is typed, before submitting (nothing is saved). The form's values are posted to the
  *  preview address in a new tab, which shows the PDF. */
+function openFlyerPreview(form: HTMLFormElement) {
+  const tmp = document.createElement("form");
+  tmp.method = "post"; tmp.action = "/api/workshops/flyer-preview"; tmp.target = "_blank"; tmp.style.display = "none";
+  new FormData(form).forEach((v, k) => { if (typeof v !== "string") return; const i = document.createElement(v.includes("\n") ? "textarea" : "input"); i.name = k; i.value = v; tmp.appendChild(i); });
+  document.body.appendChild(tmp); tmp.submit(); tmp.remove();
+}
 function FlyerPreview() {
-  const open = (e: React.MouseEvent<HTMLButtonElement>) => {
-    const form = e.currentTarget.form; if (!form) return;
-    const tmp = document.createElement("form");
-    tmp.method = "post"; tmp.action = "/api/workshops/flyer-preview"; tmp.target = "_blank"; tmp.style.display = "none";
-    new FormData(form).forEach((v, k) => { if (typeof v !== "string") return; const i = document.createElement(v.includes("\n") ? "textarea" : "input"); i.name = k; i.value = v; tmp.appendChild(i); });
-    document.body.appendChild(tmp); tmp.submit(); tmp.remove();
-  };
+  const open = (e: React.MouseEvent<HTMLButtonElement>) => { const form = e.currentTarget.form; if (form) openFlyerPreview(form); };
   return (
     <button type="button" onClick={open} className="a-btn-ghost" title="See the flyer made from what you have typed; nothing is saved">
       <ImageIcon className="h-4 w-4" />Preview flyer</button>
   );
 }
 
+/** 2 Dec 2026: Submit / Save first asks whether the flyer was previewed (guards against an accidental submission).
+ *  "Submit anyway" submits the form as before (the browser still checks the required fields). */
 function Submit({ edit, blocked }: { edit: boolean; blocked?: boolean }) {
   const { pending } = useFormStatus();
-  return <button disabled={pending || blocked} className="a-btn-red">{pending ? "Saving…" : edit ? "Save changes" : "Submit for review"}</button>;
+  const [ask, setAsk] = useState(false);
+  const btn = useRef<HTMLButtonElement>(null);
+  const label = edit ? "Save changes" : "Submit for review";
+  const go = () => { const form = btn.current?.form; setAsk(false); if (form) setTimeout(() => form.requestSubmit(), 0); };
+  return (
+    <>
+      <button ref={btn} type="button" onClick={() => setAsk(true)} disabled={pending || blocked} className="a-btn-red">{pending ? "Saving…" : label}</button>
+      {ask && (
+        <div role="dialog" aria-modal="true" aria-labelledby="confirm-title" className="fixed inset-0 z-50 grid place-items-center bg-slate-900/50 p-4" onKeyDown={(e) => e.key === "Escape" && setAsk(false)}>
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex items-start gap-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-sky-50 text-sky-700"><ImageIcon className="h-5 w-5" /></span>
+              <div><h3 id="confirm-title" className="font-display text-lg font-bold text-slate-900">Have you checked the flyer?</h3>
+                <p className="mt-1 text-sm text-slate-600">The workshop flyer is made from these details. Preview it before you {edit ? "save" : "submit"}: check the title, the flyer summary, the faculty and that everything fits.</p>
+                {!edit && <p className="mt-2 text-sm text-slate-600">After submission the request goes to the Workshop Committee for review.</p>}</div>
+            </div>
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <button type="button" onClick={() => setAsk(false)} className="a-btn-ghost">Go back</button>
+              <button type="button" autoFocus onClick={() => { const form = btn.current?.form; if (form) openFlyerPreview(form); }} className="a-btn-ghost"><ImageIcon className="h-4 w-4" />Preview flyer</button>
+              <button type="button" onClick={go} className="a-btn-red">{edit ? "Save anyway" : "Submit anyway"}</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
 }
 
 export function WorkshopForm({ venues, weeks, window, fixedDepartment, departments, ownDepartments, init = {}, committee = false }: {
