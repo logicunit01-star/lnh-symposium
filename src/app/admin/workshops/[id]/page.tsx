@@ -96,19 +96,12 @@ export default async function WorkshopDetail({ params, searchParams }: { params:
               <F l="Venue" v={w.mode === "ONLINE" ? "Online" : venue ? `${venue.name}, ${venue.building}` : w.hall} />
               <F l="Seat cap" v={w.capacity} /><F l="Fee" v={pkr(w.fee)} />
               <F l="Format" v={w.format} /><F l="Contributing departments" v={(await db.select({ d: s.sessionDepartments.department }).from(s.sessionDepartments).where(eq(s.sessionDepartments.sessionId, w.id))).map((x) => x.d).join(", ") || null} /><F l="Submitted" v={w.submittedAt ? fmtDateTime(w.submittedAt) : null} />
-              <F l="Mode" v={{ ONSITE: "Onsite", ONLINE: "Online", HYBRID: "Hybrid" }[w.mode] ?? w.mode} /><F l="Organising person" v={w.organiser} /><F l="Target audience" v={w.targetAudience} />
+              <F l="Mode" v={{ ONSITE: "Onsite", ONLINE: "Online", HYBRID: "Hybrid" }[w.mode] ?? w.mode} /><F l="Organising person" v={w.organiser} /><F l="Target audience" v={w.targetAudience} /><F l="Flyer summary" v={w.flyerSummary} />
               {w.onlineLink && <F l="Online link" v={<a href={w.onlineLink} className="break-all text-lnh-blue hover:underline" target="_blank" rel="noreferrer">{w.onlineLink}</a>} />}
               {w.proposedTitle && w.proposedTitle !== w.title && <F l="Proposed title" v={w.proposedTitle} />}
             </dl>
             {w.description && <p className="mt-5 border-t border-slate-100 pt-4 text-sm text-slate-600">{w.description}</p>}
             {w.objectives && <div className="mt-4 border-t border-slate-100 pt-4"><p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Educational objectives</p><p className="mt-1 whitespace-pre-line text-sm text-slate-600">{w.objectives}</p></div>}
-            {(w.flyerHighlights || w.flyerAudience) && (
-              <div className="mt-4 rounded-lg border border-sky-200 bg-sky-50/60 p-3">
-                <p className="text-xs font-semibold uppercase tracking-wider text-sky-800">Short versions printed on the flyer</p>
-                {w.flyerHighlights && <><p className="mt-2 text-xs font-semibold text-slate-500">Flyer highlights</p><p className="mt-0.5 whitespace-pre-line text-sm text-slate-700">{w.flyerHighlights}</p></>}
-                {w.flyerAudience && <><p className="mt-2 text-xs font-semibold text-slate-500">Flyer target audience</p><p className="mt-0.5 text-sm text-slate-700">{w.flyerAudience}</p></>}
-              </div>
-            )}
             {w.prelimProgramme && <div className="mt-4 border-t border-slate-100 pt-4"><p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Preliminary programme</p><p className="mt-1 whitespace-pre-line font-mono text-xs text-slate-600">{w.prelimProgramme}</p></div>}
           </div>
 

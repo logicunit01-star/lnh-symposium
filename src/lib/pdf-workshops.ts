@@ -165,8 +165,7 @@ export async function workshopDetailPdf(r: WpRow, o: { eventName: string; depart
   ]);
   if (w.description) { heading("Description"); para(w.description); }
   if (w.objectives) { heading("Educational objectives"); para(w.objectives); }
-  if (w.flyerHighlights) { heading("Flyer highlights (printed on the flyer)"); para(w.flyerHighlights); }
-  if (w.flyerAudience) { heading("Flyer target audience (printed on the flyer)"); para(w.flyerAudience); }
+  if (w.flyerSummary) { heading("Flyer summary (printed on the flyer)"); para(w.flyerSummary); }
   if (w.prelimProgramme) { heading("Preliminary programme"); para(w.prelimProgramme, 9); }
 
   heading("Workshop Director");

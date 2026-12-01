@@ -11,7 +11,8 @@ import { appUrl, fmtTime24 } from "./utils";
  * dates and theme; white card with pills, title, facts with icons, QR card with the workshop ID; Workshop Highlights; Who Should Attend;
  * organising person and organizing department; faculty cards; campus scene; contact footer), generated from the Form A record.
  * Content rules from LNH (Hamza, 30 Nov 2026), unchanged:
- * - Workshop Highlights = educational objectives, one per line; Who Should Attend = target audience, comma-separated, one bullet each
+ * - 2 Dec 2026 (decision): the flyer summary (required, max 140 characters) is printed under the title; the educational objectives
+ *   are NOT printed (no Workshop Highlights). Who Should Attend = target audience, comma-separated, one bullet each
  * - Workshop Director with degrees; up to 8 facilitators, each with an optional affiliation (at most 70 words)
  * - no theme week, category or seats left; the theme tagline and the footer (email, phone, website) stay
  * - dates "1st Jan, 2027" / "14th - 15th Jan, 2027"; the venue prints the room once ("Hall E, College of Nursing")
@@ -28,7 +29,7 @@ export type WorkshopFlyer = {
   startsAt: Date; endsAt: Date; days?: number; venueName: string | null; building: string | null; workshopNo?: string | null;
   capacity: number | null; fee: number; leadFaculty: string | null; facultyDegrees: string | null;
   objectives?: string | null; targetAudience?: string | null;
-  flyerHighlights?: string | null; flyerAudience?: string | null; // 2 Dec 2026: short versions from Form A, printed instead when filled
+  flyerSummary?: string | null; // 2 Dec 2026: required on Form A, printed under the title (the educational objectives are no longer printed)
   facilitators: { name: string; affiliation?: string | null }[];
 };
 type Ev = { name: string; mainTheme: string; contactEmail: string; contactPhone: string; eventDays?: string[] };
@@ -126,13 +127,13 @@ export async function workshopFlyerCheck(w: WorkshopFlyer, ev: Ev): Promise<Flye
 export function flyerInput(w: {
   slug: string; title: string; department: string | null; format: string | null; mode: string | null; organiser: string | null; startsAt: Date; endsAt: Date;
   days: number | null; hall: string | null; workshopNo: string | null; capacity: number | null; fee: number; leadFaculty: string | null; facultyDegrees: string | null;
-  objectives: string | null; targetAudience: string | null; flyerHighlights?: string | null; flyerAudience?: string | null; facilitatorNames: string[] | null; facilitatorAffiliations?: (string | null)[] | null;
+  objectives: string | null; targetAudience: string | null; flyerSummary?: string | null; facilitatorNames: string[] | null; facilitatorAffiliations?: (string | null)[] | null;
 }, v?: { name: string | null; building: string | null } | null): WorkshopFlyer {
   return {
     slug: w.slug, title: w.title, department: w.department, format: w.format, mode: w.mode, organiser: w.organiser,
     startsAt: w.startsAt, endsAt: w.endsAt, days: w.days ?? 1, venueName: v?.name ?? w.hall, building: v?.building ?? null, workshopNo: w.workshopNo,
     capacity: w.capacity, fee: w.fee, leadFaculty: w.leadFaculty, facultyDegrees: w.facultyDegrees,
-    objectives: w.objectives, targetAudience: w.targetAudience, flyerHighlights: w.flyerHighlights ?? null, flyerAudience: w.flyerAudience ?? null,
+    objectives: w.objectives, targetAudience: w.targetAudience, flyerSummary: w.flyerSummary ?? null,
     facilitators: (w.facilitatorNames ?? []).map((name, i) => ({ name, affiliation: w.facilitatorAffiliations?.[i] ?? null })),
   };
 }
@@ -205,7 +206,10 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
   while (tl.length > 2 && ts > 26) { ts -= 1; tl = wrapLines(w.title, pop, ts, leftW - 10); }
   const titleTop = cardTop + 30 + 38 + 22; // below the pills
   const titleBottom = titleTop + tl.length * ts * 1.12;
-  const factsTop = titleBottom + 22 + 1.5 + 20;
+  // flyer summary under the title (2 Dec 2026: required on Form A; replaces the Workshop Highlights), its own line breaks kept
+  const SZ = 18, summary = (w.flyerSummary ?? "").split(/\r?\n/).map(clean).filter(Boolean).flatMap((t) => wrapLines(t, reg, SZ, leftW - 10));
+  const summaryBottom = summary.length ? titleBottom + 14 + summary.length * SZ * 1.42 : titleBottom;
+  const factsTop = summaryBottom + 22 + 1.5 + 20;
 
   // facts: 3 columns x 2 rows
   const multi = (w.days ?? 1) > 1;
@@ -227,10 +231,8 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
   const qrTop = cardTop + 30 + 38 + 16, qrH = 284;
   const rule2 = Math.max(factsBottom, qrTop + qrH + 17) + 24;
 
-  // highlights | who should attend / organising person / organizing department
-  // the flyer versions from Form A when filled (2 Dec 2026), otherwise the full objectives / target audience
-  const shortHi = !!clean(w.flyerHighlights), shortWho = !!clean(w.flyerAudience);
-  const hiItems = highlightItems(shortHi ? w.flyerHighlights : w.objectives), whoItems = audienceItems(shortWho ? w.flyerAudience : w.targetAudience);
+  // who should attend | organising person / organizing department (2 Dec 2026: the educational objectives are not printed)
+  const whoItems = audienceItems(w.targetAudience);
   const hlX = inL, hlW = 607, rX = inL + 643, rW = inR - (inL + 643);
   const secTop = rule2 + 18;
 
@@ -243,15 +245,15 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
   const initials = (n: string) => { const p = n.replace(/^(?:(?:prof|dr|mr|ms|mrs|miss|assoc|asst|engr)(?:\.\s*|\s+))+/i, "").replace(/[^A-Za-z\s-]/g, " ").split(/\s+/).filter(Boolean); return ((p[0]?.[0] ?? "") + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase() || "•"; };
 
   // the layout at a given size step; everything is shown in full, and the card must end above the campus building
-  const maxBottom = HMAX - 86 - sh + 24; // on a full A4 page the card ends just above the building
+  const GAP = 18, maxBottom = HMAX - 86 - sh - GAP; // the whole building stays visible below the card (2 Dec 2026)
   const orgLines = (z: number) => [clean(w.organiser), clean(w.department)].filter(Boolean).map((v) => wrapLines(v, bold, z, rW));
   type Plan = { hz: number; wz: number; dz: number; hi: string[][]; who: string[][]; org: string[][]; cols: number; detail: string[][]; names: string[][]; rows: number[]; facTop: number; bottom: number };
   const plan = (hz: number, dz: number, wz: number): Plan => {
-    const numW = 38, cols = 3, hi = hiItems.map((t) => wrapLines(t, reg, hz, hlW - numW));
-    const who = whoItems.map((t) => wrapLines(t, reg, wz, rW - 16)), org = orgLines(wz + 1);
-    const rightH = 24 + who.reduce((a, l) => a + l.length * wz * 1.5, 0) + org.reduce((a, l) => a + 22 + 34 + (l.length - 1) * (wz + 1) * 1.25 + 16, 0);
-    const hiH = 24 + hi.reduce((a, l) => a + l.length * hz * 1.3 + 3, 0);
-    const facTop = secTop + Math.max(hiH, rightH) + 16 + 1.5 + 18;
+    const cols = 3, hi: string[][] = [];
+    const who = whoItems.map((t) => wrapLines(t, reg, wz, hlW - 16)), org = orgLines(wz + 1);
+    const leftH = 24 + who.reduce((a, l) => a + l.length * wz * 1.5, 0);
+    const rightH = org.reduce((a, l) => a + 22 + 34 + (l.length - 1) * (wz + 1) * 1.25 + 16, 0) - 22;
+    const facTop = secTop + Math.max(leftH, rightH) + 16 + 1.5 + 18;
     const cw = (inR - inL - (cols - 1) * 14) / cols, textW = cw - 32 - 46 - 14;
     const detail = people.map((p) => (p.detail ? wrapLines(p.detail, reg, dz, textW) : []));
     const names = people.map((p) => wrapLines(p.name, bold, 17.5, textW));
@@ -264,20 +266,20 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
   const tries: [number, number, number][] = [[15, 13.5, 16.5], [14.5, 13.5, 16.5], [14.5, 13, 16], [14, 13, 16], [14, 12.5, 15.5], [13.5, 12.5, 15], [13.5, 12, 15], [13, 12, 14.5]];
   let P = plan(...tries[0]);
   for (const t of tries) { P = plan(...t); if (P.bottom <= maxBottom) break; }
-  const fitOk = P.bottom <= maxBottom;
-  const fitRes: FlyerFit = { ok: fitOk, message: "" };
+  const fitOk = P.bottom <= maxBottom, hasSummary = summary.length > 0;
+  const fitRes: FlyerFit = { ok: fitOk && hasSummary, message: hasSummary ? "" : "The flyer summary is missing. It is required for the flyer: add it on Form A." };
   if (!fitOk) {
     const words = (t?: string | null) => clean(t).split(" ").filter(Boolean).length;
     const lines = Math.ceil((P.bottom - maxBottom) / 20);
-    const parts: [string, number][] = [[shortHi ? "flyer highlights" : "educational objectives (add short flyer highlights)", words(shortHi ? w.flyerHighlights : w.objectives)], [shortWho ? "flyer target audience" : "target audience", words(shortWho ? w.flyerAudience : w.targetAudience)],
+    const parts: [string, number][] = [["flyer summary", words(w.flyerSummary)], ["target audience", words(w.targetAudience)],
       ["facilitator affiliations", people.slice(w.leadFaculty ? 1 : 0).reduce((a, p) => a + words(p.detail), 0)], ["Workshop Director degrees", words(w.facultyDegrees)], ["title", words(w.title)]];
     const big = parts.filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${k}: ${n} words`).join("; ");
-    fitRes.message = `The text is too long for the A4 flyer by about ${lines} line${lines === 1 ? "" : "s"}. Ask the department to shorten it on Form A; the longest parts are ${big}.`;
+    fitRes.message = (hasSummary ? "" : "The flyer summary is missing (required). ") + `The text is too long for the A4 flyer by about ${lines} line${lines === 1 ? "" : "s"}. Ask the department to shorten it on Form A; the longest parts are ${big}.`;
   }
   const cardBottom = P.bottom;
 
   // ---------- page height: as the content needs, at most A4 (1 Dec 2026); then the background, building and header ----------
-  H = fitOk ? Math.min(HMAX, Math.ceil(cardBottom - 24 + sh + 86)) : HMAX;
+  H = fitOk ? Math.min(HMAX, Math.ceil(cardBottom + GAP + sh + 86)) : HMAX;
   page.setSize(W, H);
   const stops: [number, number[]][] = [[0, [248, 251, 253]], [0.4, [244, 248, 251]], [0.62, [233, 242, 248]], [0.82, [188, 215, 233]], [1, [165, 201, 223]]];
   const colAt = (t: number) => { let i = 0; while (i < stops.length - 2 && t > stops[i + 1][0]) i++; const [t0, c0] = stops[i], [t1, c1] = stops[i + 1]; const k = (t - t0) / (t1 - t0); return rgb(...(c0.map((c, j) => (c + (c1[j] - c) * k) / 255) as [number, number, number])); };
@@ -301,7 +303,8 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
     px += pw + 12;
   }
   tl.forEach((l, i) => text(l, inL, titleTop + ts * 0.86 + i * ts * 1.12, ts, pop, NAVY));
-  page.drawRectangle({ x: inL, y: Y(titleBottom + 22 + 1.5), width: leftW + 7, height: 1.5, color: LINE });
+  summary.forEach((l, i) => text(l, inL, titleBottom + 14 + SZ * 0.95 + i * SZ * 1.42, SZ, reg, hex("#3D4A68")));
+  page.drawRectangle({ x: inL, y: Y(summaryBottom + 22 + 1.5), width: leftW + 7, height: 1.5, color: LINE });
 
   facts.forEach((f, i) => {
     const x = colX[i % 3], top = factsTop + (i < 3 ? 0 : row1 + 26);
@@ -323,22 +326,15 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
   rr(qrX + 26, qrTop + qrH + 12, 184, 5, 2.5, { color: CYAN });
 
   page.drawRectangle({ x: inL, y: Y(rule2 + 1.5), width: inR - inL, height: 1.5, color: LINE });
-  // Workshop Highlights
-  text("WORKSHOP HIGHLIGHTS", hlX, secTop + 11, 14.5, bold, BLUE, 2.2);
-  let hy = secTop + 24 + P.hz;
-  P.hi.forEach((lines, i) => {
-    text(String(i + 1).padStart(2, "0"), hlX, hy + 0.5, P.hz + 1, bold, CYAN);
-    lines.forEach((l, k) => text(l, hlX + 38, hy + k * P.hz * 1.3, P.hz, reg, BODY));
-    hy += lines.length * P.hz * 1.3 + 3;
-  });
-  // Who should attend, organising person, organizing department
-  text("WHO SHOULD ATTEND", rX, secTop + 11, 14.5, bold, BLUE, 2.2);
-  let ry = secTop + 24 + P.wz;
+  // Who should attend (left), organising person and organizing department (right)
+  text("WHO SHOULD ATTEND", hlX, secTop + 11, 14.5, bold, BLUE, 2.2);
+  let wy = secTop + 24 + P.wz;
   P.who.forEach((lines) => {
-    page.drawRectangle({ x: rX, y: Y(ry - 5.5), width: 7, height: 7, color: CYAN });
-    lines.forEach((l, k) => text(l, rX + 16, ry + k * P.wz * 1.5, P.wz, reg, BODY));
-    ry += lines.length * P.wz * 1.5;
+    page.drawRectangle({ x: hlX, y: Y(wy - 5.5), width: 7, height: 7, color: CYAN });
+    lines.forEach((l, k) => text(l, hlX + 16, wy + k * P.wz * 1.5, P.wz, reg, BODY));
+    wy += lines.length * P.wz * 1.5;
   });
+  let ry = secTop - 22;
   const oz = P.wz + 1, labels = [clean(w.organiser) && "ORGANISING PERSON", clean(w.department) && "ORGANIZING DEPARTMENT"].filter(Boolean) as string[];
   P.org.forEach((lines, i) => {
     ry += 22; text(labels[i], rX, ry + 10, 13, bold, GREY, 2);

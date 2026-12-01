@@ -5,7 +5,6 @@ import { AlertTriangle, Building2, CheckCircle2, Image as ImageIcon, MapPin, Mon
 import { submitWorkshop, type FormResult } from "@/app/admin/workshops/actions";
 import { CampusMap } from "@/components/CampusMap";
 import { cn } from "@/lib/utils";
-import { FLYER_AUDIENCE_WORDS, FLYER_POINTS, FLYER_POINT_WORDS } from "@/lib/flyer-limits";
 
 type V = { id: string; name: string; building: string; floor: string | null; capacity: number; onlineFacility: string | null; equipment: string | null; mapX: number; mapY: number; directions: string | null };
 export type WorkshopInitial = {
@@ -16,7 +15,6 @@ export type WorkshopInitial = {
   // Workshop Decisions and New Requirements (13 Nov 2026)
   days?: number; proposedTitle?: string | null; organiser?: string | null; objectives?: string | null; targetAudience?: string | null; prelimProgramme?: string | null;
   mode?: string; onlineLink?: string | null; facilitatorNames?: string[]; facilitatorAffiliations?: (string | null)[];
-  flyerHighlights?: string | null; flyerAudience?: string | null; // 2 Dec 2026: optional short versions for the e-flyer
 };
 const MODES = [["ONSITE", "Onsite"], ["ONLINE", "Online"], ["HYBRID", "Hybrid (onsite + online)"]] as const;
 
@@ -38,32 +36,6 @@ export const OnFlyer = () => (
   <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-sky-700 ring-1 ring-sky-200" title="This field is printed on the workshop e-flyer">
     <ImageIcon className="h-3 w-3" aria-hidden />On flyer</span>
 );
-/** Short versions for the e-flyer (2 Dec 2026): limits and the live counter */
-const pointsOf = (t: string) => t.split(/\r?\n/).map((x) => x.replace(/^\s*(?:[-*•·]|\d+[.)])\s*/, "").trim()).filter(Boolean);
-function FlyerShort({ init }: { init: WorkshopInitial }) {
-  const [hi, setHi] = useState(init.flyerHighlights ?? "");
-  const [aud, setAud] = useState(init.flyerAudience ?? "");
-  const pts = pointsOf(hi), longest = Math.max(0, ...pts.map(words)), aw = words(aud);
-  const hiBad = pts.length > FLYER_POINTS || longest > FLYER_POINT_WORDS, audBad = aw > FLYER_AUDIENCE_WORDS;
-  return (
-    <div className="rounded-xl border border-sky-200 bg-sky-50/50 p-4 sm:col-span-2">
-      <p className="text-sm font-semibold text-slate-800">Short versions for the flyer <span className="font-normal text-slate-500">(optional)</span><OnFlyer /></p>
-      <p className="mt-1 text-xs text-slate-600">Long objectives or audience lists make the flyer crowded. Write a short version here and the flyer prints it instead; the full text above stays on Form A for the committee and the reports. Leave empty to print the full text.</p>
-      <div className="mt-3 grid gap-4">
-        <div><label className="a-label" htmlFor="flyerHighlights">Flyer highlights <span className="ml-1 font-normal text-slate-400">(one point per line; up to {FLYER_POINTS} points, {FLYER_POINT_WORDS} words each; printed as Workshop Highlights)</span></label>
-          <textarea id="flyerHighlights" name="flyerHighlights" rows={4} maxLength={1200} value={hi} onChange={(e) => setHi(e.target.value)} aria-invalid={hiBad} aria-describedby="flyerHighlights-help"
-            className={cn("a-input", hiBad && "border-rose-400")} placeholder={"Plan a revision knee replacement\nManage bone loss and instability\nHands-on with live surgery"} />
-          <p id="flyerHighlights-help" className={cn("mt-1 text-xs", hiBad ? "font-semibold text-rose-600" : "text-slate-400")}>
-            {pts.length ? `${pts.length}/${FLYER_POINTS} points · longest ${longest}/${FLYER_POINT_WORDS} words` : "Empty: the flyer prints the educational objectives"}{hiBad ? " · too long for the flyer, shorten it" : ""}</p></div>
-        <div><label className="a-label" htmlFor="flyerAudience">Flyer target audience <span className="ml-1 font-normal text-slate-400">(separate with commas; up to {FLYER_AUDIENCE_WORDS} words; printed as Who Should Attend)</span></label>
-          <input id="flyerAudience" name="flyerAudience" maxLength={300} value={aud} onChange={(e) => setAud(e.target.value)} aria-invalid={audBad} aria-describedby="flyerAudience-help"
-            className={cn("a-input", audBad && "border-rose-400")} placeholder="e.g. Orthopaedic surgeons, Arthroplasty fellows" />
-          <p id="flyerAudience-help" className={cn("mt-1 text-xs", audBad ? "font-semibold text-rose-600" : "text-slate-400")}>{aud.trim() ? `${aw}/${FLYER_AUDIENCE_WORDS} words` : "Empty: the flyer prints the target audience"}{audBad ? " · too long for the flyer" : ""}</p></div>
-      </div>
-    </div>
-  );
-}
-
 /** Facilitators (LNH 30 Nov 2026): up to 8, each with an optional affiliation of at most 70 words, shown on the e-flyer. */
 export const MAX_FACILITATORS = 8, MAX_AFFILIATION_WORDS = 70;
 const words = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
@@ -90,6 +62,22 @@ function Facilitators({ init }: { init: WorkshopInitial }) {
       </ol>
       {rows.length < MAX_FACILITATORS && <button type="button" onClick={() => setRows((r) => [...r, { name: "", affiliation: "" }])} className="a-btn-ghost mt-3 py-1.5 text-xs">+ Add facilitator</button>}
     </div>
+  );
+}
+
+/** 2 Dec 2026: preview the flyer from what is typed, before submitting (nothing is saved). The form's values are posted to the
+ *  preview address in a new tab, which shows the PDF. */
+function FlyerPreview() {
+  const open = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const form = e.currentTarget.form; if (!form) return;
+    const tmp = document.createElement("form");
+    tmp.method = "post"; tmp.action = "/api/workshops/flyer-preview"; tmp.target = "_blank"; tmp.style.display = "none";
+    new FormData(form).forEach((v, k) => { if (typeof v !== "string") return; const i = document.createElement(v.includes("\n") ? "textarea" : "input"); i.name = k; i.value = v; tmp.appendChild(i); });
+    document.body.appendChild(tmp); tmp.submit(); tmp.remove();
+  };
+  return (
+    <button type="button" onClick={open} className="a-btn-ghost" title="See the flyer made from what you have typed; nothing is saved">
+      <ImageIcon className="h-4 w-4" />Preview flyer</button>
   );
 }
 
@@ -183,11 +171,10 @@ export function WorkshopForm({ venues, weeks, window, fixedDepartment, departmen
               </div>
             </details></div>
           <div className="sm:col-span-2"><L>Workshop description</L><textarea name="description" rows={3} maxLength={1200} defaultValue={init.description ?? ""} className="a-input" placeholder="What participants will practise and take away (max 1,200 characters)." /></div>
-          <div className="sm:col-span-2"><L hint="(optional, max 140 characters; not printed on the current flyer design)">Flyer summary</L><textarea name="flyerSummary" rows={2} maxLength={140} defaultValue={init.flyerSummary ?? ""} onInput={(e) => setSumLen(e.currentTarget.value.length)} className="a-input" placeholder="One or two lines for the flyer, e.g. Hands-on ventilator modes, lung and cardiac ultrasound, and haemodynamic monitoring." />
-            <p className="mt-1 text-xs text-slate-400">{sumLen}/140 · kept with the request; the current flyer design does not print a summary.</p></div>
-          <div className="sm:col-span-2"><L hint="(one per line; printed as Workshop Highlights unless you add flyer highlights below)" flyer>Educational objectives</L><textarea name="objectives" rows={3} maxLength={1500} required defaultValue={init.objectives ?? ""} className="a-input" placeholder={"By the end of the workshop participants will be able to…\n1. …\n2. …"} /></div>
-          <div className="sm:col-span-2"><L hint="(separate with commas; printed as Who Should Attend unless you add a flyer version below)" flyer>Target audience</L><input name="targetAudience" required maxLength={300} defaultValue={init.targetAudience ?? ""} className="a-input" placeholder="e.g. Trainees, Consultants, Histotechnologists" /></div>
-          <FlyerShort init={init} />
+          <div className="sm:col-span-2"><L hint="(required, max 140 characters; printed under the title)" flyer>Flyer summary</L><textarea name="flyerSummary" required rows={2} maxLength={140} defaultValue={init.flyerSummary ?? ""} onInput={(e) => setSumLen(e.currentTarget.value.length)} className="a-input" placeholder="One or two lines for the flyer, e.g. Hands-on ventilator modes, lung and cardiac ultrasound, and haemodynamic monitoring." />
+            <p className="mt-1 text-xs text-slate-400">{sumLen}/140 · one or two lines that make people want to attend; printed under the workshop title.</p></div>
+          <div className="sm:col-span-2"><L hint="(one per line; for the committee, not printed on the flyer)">Educational objectives</L><textarea name="objectives" rows={3} maxLength={1500} required defaultValue={init.objectives ?? ""} className="a-input" placeholder={"By the end of the workshop participants will be able to…\n1. …\n2. …"} /></div>
+          <div className="sm:col-span-2"><L hint="(separate with commas; printed as Who Should Attend)" flyer>Target audience</L><input name="targetAudience" required maxLength={300} defaultValue={init.targetAudience ?? ""} className="a-input" placeholder="e.g. Trainees, Consultants, Histotechnologists" /></div>
           <div className="sm:col-span-2"><L hint="(time, topic, facilitator; one line each)">Preliminary programme</L><textarea name="prelimProgramme" rows={4} maxLength={3000} defaultValue={init.prelimProgramme ?? ""} className="a-input font-mono text-xs" placeholder={"09:00 Registration and pre-test\n09:30 Airway assessment, Dr. A\n10:30 Hands-on stations"} /></div>
         </div>
       </section>
@@ -276,6 +263,7 @@ export function WorkshopForm({ venues, weeks, window, fixedDepartment, departmen
 
       <div className="flex flex-wrap items-center gap-3">
         <Submit edit={!!init.id} blocked={blocked} />
+        <FlyerPreview />
         {blocked && <p className="text-xs font-semibold text-rose-600">{dateErr || "Choose a free room, time or date to continue."}</p>}
         <p className="text-xs text-slate-500">After approval the same record produces the catalogue card, the flyer and the daily requirements sheet, and is locked.</p>
       </div>
