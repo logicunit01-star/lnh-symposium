@@ -1,5 +1,5 @@
 import "server-only";
-import { PDFDocument, rgb, type PDFFont, type RGB } from "pdf-lib";
+import { PDFDocument, TextRenderingMode, beginText, endText, popGraphicsState, pushGraphicsState, rgb, setFontAndSize, setTextMatrix, setTextRenderingMode, showText, type PDFFont, type RGB } from "pdf-lib";
 import QRCode from "qrcode";
 import fontkit from "@pdf-lib/fontkit";
 import { readFile } from "node:fs/promises";
@@ -171,6 +171,20 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
     for (const d of ICONS[name]) page.drawSvgPath(d, { x: x + 9.5, y: Y(top + 9.5), scale: 21 / 24, borderColor: BLUE, borderWidth: 1.9 * 24 / 21, borderLineCap: 1 as never });
   };
 
+  /** text filled with the "9th LNH Symposium" gradient (2 Dec 2026): the text is a clipping path, then coloured strips */
+  const GRAD: [number, [number, number, number]][] = [[0, [2, 156, 201]], [0.1, [3, 183, 214]], [0.4, [1, 181, 213]], [0.7, [2, 162, 204]], [1, [1, 130, 188]]];
+  const gradAt = (t: number) => { let i = 0; while (i < GRAD.length - 2 && t > GRAD[i + 1][0]) i++; const [t0, c0] = GRAD[i], [t1, c1] = GRAD[i + 1]; const k = Math.min(1, Math.max(0, (t - t0) / (t1 - t0))); return rgb(...(c0.map((c, j) => (c + (c1[j] - c) * k) / 255) as [number, number, number])); };
+  const gradientText = (lines: string[], x: number, firstBase: number, lead: number, z: number, f: PDFFont) => {
+    if (!lines.length) return;
+    const key = page.node.newFontDictionary(f.name, f.ref);
+    const width = Math.max(...lines.map((l) => f.widthOfTextAtSize(l, z)));
+    page.pushOperators(pushGraphicsState(), beginText(), setFontAndSize(key, z), setTextRenderingMode(TextRenderingMode.Clip),
+      ...lines.flatMap((l, i) => [setTextMatrix(1, 0, 0, 1, x, Y(firstBase + i * lead)), showText(f.encodeText(l))]), endText());
+    const top = firstBase - z, bottom = firstBase + (lines.length - 1) * lead + z * 0.35, n = 160;
+    for (let k = 0; k < n; k++) page.drawRectangle({ x: x + (width * k) / n, y: Y(bottom), width: width / n + 0.6, height: bottom - top, color: gradAt(k / (n - 1)) });
+    page.pushOperators(popGraphicsState());
+  };
+
   // ---------- sizes of the campus scene and the header (drawn once the page height is known) ----------
   const scene = await doc.embedPng(A["campus-scene.png"]);
   const sw = 720, sh = sw * scene.height / scene.width;
@@ -190,7 +204,7 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
   const conv = (themeB ?? "").match(/^(Convergence of)\s+(.*)$/i);
   const theme1 = clean(conv ? `${themeA}: ${conv[1]}` : `${themeA}${themeB ? ":" : ""}`), caps = clean(conv ? conv[2] : themeB).toUpperCase();
   const gap = 26, hTop = 30, colW = Math.max(taW, 440), hx = (W - (lw + gap + colW)) / 2, colC = hx + lw + gap + colW / 2;
-  const dBase = hTop + taH + 27, t1Base = dBase + (theme1 ? 26 : 0), capsBase = t1Base + (caps ? 23 : 0);
+  const dBase = hTop + taH + 28, t1Base = dBase + (theme1 ? 27 : 0), capsBase = t1Base + (caps ? 24 : 0);
   const hH = capsBase + 8 - hTop;
 
   // ---------- card content is laid out first (heights), then drawn ----------
@@ -207,8 +221,8 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
   const titleTop = cardTop + 30 + 38 + 22; // below the pills
   const titleBottom = titleTop + tl.length * ts * 1.12;
   // flyer summary under the title (2 Dec 2026: required on Form A; replaces the Workshop Highlights), its own line breaks kept
-  const SZ = 18, summary = (w.flyerSummary ?? "").split(/\r?\n/).map(clean).filter(Boolean).flatMap((t) => wrapLines(t, reg, SZ, leftW - 10));
-  const summaryBottom = summary.length ? titleBottom + 14 + summary.length * SZ * 1.42 : titleBottom;
+  const SZ = 24, summary = (w.flyerSummary ?? "").split(/\r?\n/).map(clean).filter(Boolean).flatMap((t) => wrapLines(t, reg, SZ, leftW - 10));
+  const summaryBottom = summary.length ? titleBottom + 16 + summary.length * SZ * 1.36 : titleBottom;
   const factsTop = summaryBottom + 22 + 1.5 + 20;
 
   // facts: 3 columns x 2 rows
@@ -223,9 +237,9 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
     { icon: "format", label: "FORMAT · MODE", value: clean(w.format) || "-", sub: modeLabel },
     { icon: "seats", label: "SEAT CAP", value: w.capacity != null ? String(w.capacity) : "-" },
   ];
-  const colX = [inL, inL + 269, inL + 539], valW = 205;
-  const factLines = facts.map((f) => (typeof f.value === "string" ? wrapLines(f.value, bold, 20, valW) : null));
-  const factH = (i: number) => 18 + (factLines[i]?.length ?? 1) * 23 + (facts[i].sub ? 20 : 0);
+  const colX = [inL, inL + 269, inL + 539], valW = 212;
+  const factLines = facts.map((f) => (typeof f.value === "string" ? wrapLines(f.value, bold, 22, valW) : null));
+  const factH = (i: number) => 20 + (factLines[i]?.length ?? 1) * 25.5 + (facts[i].sub ? 21 : 0);
   const row1 = Math.max(factH(0), factH(1), factH(2)), row2 = Math.max(factH(3), factH(4), factH(5));
   const factsBottom = factsTop + row1 + 26 + row2;
   const qrTop = cardTop + 30 + 38 + 16, qrH = 284;
@@ -250,20 +264,20 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
   type Plan = { hz: number; wz: number; dz: number; hi: string[][]; who: string[][]; org: string[][]; cols: number; detail: string[][]; names: string[][]; rows: number[]; facTop: number; bottom: number };
   const plan = (hz: number, dz: number, wz: number): Plan => {
     const cols = 3, hi: string[][] = [];
-    const who = whoItems.map((t) => wrapLines(t, reg, wz, hlW - 16)), org = orgLines(wz + 1);
-    const leftH = 24 + who.reduce((a, l) => a + l.length * wz * 1.5, 0);
-    const rightH = org.reduce((a, l) => a + 22 + 34 + (l.length - 1) * (wz + 1) * 1.25 + 16, 0) - 22;
+    const who = whoItems.map((t) => wrapLines(t, reg, wz, hlW - 16)), org = orgLines(wz + 1.5);
+    const leftH = 28 + who.reduce((a, l) => a + l.length * wz * 1.5, 0);
+    const rightH = org.reduce((a, l) => a + 22 + 40 + (l.length - 1) * (wz + 1.5) * 1.25 + 16, 0) - 22;
     const facTop = secTop + Math.max(leftH, rightH) + 16 + 1.5 + 18;
     const cw = (inR - inL - (cols - 1) * 14) / cols, textW = cw - 32 - 46 - 14;
     const detail = people.map((p) => (p.detail ? wrapLines(p.detail, reg, dz, textW) : []));
-    const names = people.map((p) => wrapLines(p.name, bold, 17.5, textW));
+    const names = people.map((p) => wrapLines(p.name, bold, 19, textW));
     const rows: number[] = [];
-    for (let i = 0; i < people.length; i += cols) rows.push(Math.max(96, ...people.slice(i, i + cols).map((_, k) => 32 + names[i + k].length * 21 + 18 + detail[i + k].length * dz * 1.35)));
+    for (let i = 0; i < people.length; i += cols) rows.push(Math.max(96, ...people.slice(i, i + cols).map((_, k) => 32 + names[i + k].length * 23 + 20 + detail[i + k].length * dz * 1.35)));
     const bottom = facTop + 26 + 14 + rows.reduce((a, h) => a + h + 14, 0) - 14 + 30;
     return { hz, wz, dz, hi, who, org, cols, detail, names, rows, facTop, bottom: people.length ? bottom : facTop };
   };
   // step down the text size until it fits; nothing is cut
-  const tries: [number, number, number][] = [[15, 13.5, 16.5], [14.5, 13.5, 16.5], [14.5, 13, 16], [14, 13, 16], [14, 12.5, 15.5], [13.5, 12.5, 15], [13.5, 12, 15], [13, 12, 14.5]];
+  const tries: [number, number, number][] = [[15, 15, 18.5], [15, 14.5, 18], [15, 14, 17.5], [15, 13.5, 17], [15, 13, 16.5], [15, 12.5, 16], [15, 12, 15.5]];
   let P = plan(...tries[0]);
   for (const t of tries) { P = plan(...t); if (P.bottom <= maxBottom) break; }
   const fitOk = P.bottom <= maxBottom, hasSummary = summary.length > 0;
@@ -287,69 +301,69 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
   page.drawImage(scene, { x: (W - sw) / 2, y: 86, width: sw, height: sh });
   page.drawImage(logo, { x: hx, y: Y(hTop + (hH + lh) / 2), width: lw, height: lh });
   page.drawPage(titleArt, { x: colC - taW / 2, y: Y(hTop + taH), width: taW, height: taH });
-  drawRuns(dRuns, colC - runsW(dRuns, reg, 21) / 2, dBase, 21, reg);
-  if (theme1) centre(theme1, colC, t1Base, fit(theme1, light, 16.5, 12, colW + 40), light);
-  if (caps) centre(caps, colC, capsBase, fit(caps, med, 17, 12, colW + 40, 2.8), med, NAVY, 2.8);
+  drawRuns(dRuns, colC - runsW(dRuns, reg, 22.5) / 2, dBase, 22.5, reg);
+  if (theme1) centre(theme1, colC, t1Base, fit(theme1, light, 17.5, 12, colW + 60), light);
+  if (caps) centre(caps, colC, capsBase, fit(caps, med, 18, 12, colW + 60, 2.8), med, NAVY, 2.8);
 
   // ---------- draw the card ----------
   rr(cardX, cardTop, cardW, cardBottom - cardTop, 30, { color: WHITE, opacity: 0.93, borderColor: hex("#CFE1EF"), borderWidth: 1.5 });
   let px = inL; const pillTop = cardTop + 30;
   for (const [t, kind] of pills) {
     if (!t) continue;
-    const pw = tw(t, bold, 14.5, 1.3) + 32;
+    const pw = tw(t, bold, 15.5, 1.3) + 32;
     if (kind === "red") rr(px, pillTop, pw, 38, 19, { color: RED });
     else rr(px, pillTop, pw, 38, 19, { color: WHITE, borderColor: hex("#C9DCEB"), borderWidth: 1.5 });
-    text(t, px + 16, pillTop + 24.5, 14.5, bold, kind === "red" ? WHITE : BLUE, 1.3);
+    text(t, px + 16, pillTop + 25, 15.5, bold, kind === "red" ? WHITE : BLUE, 1.3);
     px += pw + 12;
   }
-  tl.forEach((l, i) => text(l, inL, titleTop + ts * 0.86 + i * ts * 1.12, ts, pop, NAVY));
-  summary.forEach((l, i) => text(l, inL, titleBottom + 14 + SZ * 0.95 + i * SZ * 1.42, SZ, reg, hex("#3D4A68")));
+  gradientText(tl, inL, titleTop + ts * 0.86, ts * 1.12, ts, pop); // same gradient as "9th LNH Symposium" (2 Dec 2026)
+  summary.forEach((l, i) => text(l, inL, titleBottom + 16 + SZ * 0.95 + i * SZ * 1.36, SZ, reg, hex("#3D4A68")));
   page.drawRectangle({ x: inL, y: Y(summaryBottom + 22 + 1.5), width: leftW + 7, height: 1.5, color: LINE });
 
   facts.forEach((f, i) => {
     const x = colX[i % 3], top = factsTop + (i < 3 ? 0 : row1 + 26);
     icon(f.icon, x, top);
-    text(f.label, x + 54, top + 13, 14, med, BLUE, 1.8);
-    let vy = top + 18 + 19;
-    if (typeof f.value === "string") { for (const l of factLines[i]!) { text(l, x + 54, vy, 20, bold); vy += 23; } }
-    else { const z = fit("x", bold, 20, 20, 1); const rz = runsW(f.value, bold, z) > valW ? 17 : z; drawRuns(f.value, x + 54, vy, rz, bold); vy += 23; }
-    if (f.sub) text(clean(f.sub), x + 54, vy - 2, 14.5, reg, GREY);
+    text(f.label, x + 54, top + 13, 15, med, BLUE, 1.8);
+    let vy = top + 20 + 20;
+    if (typeof f.value === "string") { for (const l of factLines[i]!) { text(l, x + 54, vy, 22, bold); vy += 25.5; } }
+    else { const z = 22, rz = runsW(f.value, bold, z) > valW ? 19 : z; drawRuns(f.value, x + 54, vy, rz, bold); vy += 25.5; }
+    if (f.sub) text(clean(f.sub), x + 54, vy - 2, 15.5, reg, GREY);
   });
 
   // QR card with the workshop ID
   rr(qrX, qrTop, 236, qrH, 24, { color: hex("#EEF5FB"), borderColor: hex("#CFE1EF"), borderWidth: 1.5 });
   const qr = await doc.embedPng(await QRCode.toBuffer(`${appUrl()}/workshops/${w.slug}`, { margin: 0, width: 600, color: { dark: "#232667", light: "#FFFFFF" } }));
   page.drawImage(qr, { x: qrX + 43, y: Y(qrTop + 20 + 150), width: 150, height: 150 });
-  centre("SCAN TO REGISTER", qrX + 118, qrTop + 196, 16.5, bold, NAVY, 0.3);
-  centre("Limited seats", qrX + 118, qrTop + 217, 14, reg, GREY);
+  centre("SCAN TO REGISTER", qrX + 118, qrTop + 197, 17.5, bold, NAVY, 0.3);
+  centre("Limited seats", qrX + 118, qrTop + 219, 15, reg, GREY);
   if (w.workshopNo) centre(clean(w.workshopNo), qrX + 118, qrTop + 255, 25, bold, RED, 2.4);
   rr(qrX + 26, qrTop + qrH + 12, 184, 5, 2.5, { color: CYAN });
 
   page.drawRectangle({ x: inL, y: Y(rule2 + 1.5), width: inR - inL, height: 1.5, color: LINE });
   // Who should attend (left), organising person and organizing department (right)
-  text("WHO SHOULD ATTEND", hlX, secTop + 11, 14.5, bold, BLUE, 2.2);
-  let wy = secTop + 24 + P.wz;
+  text("WHO SHOULD ATTEND", hlX, secTop + 12, 16, bold, BLUE, 2.2);
+  let wy = secTop + 28 + P.wz;
   P.who.forEach((lines) => {
     page.drawRectangle({ x: hlX, y: Y(wy - 5.5), width: 7, height: 7, color: CYAN });
     lines.forEach((l, k) => text(l, hlX + 16, wy + k * P.wz * 1.5, P.wz, reg, BODY));
     wy += lines.length * P.wz * 1.5;
   });
   let ry = secTop - 22;
-  const oz = P.wz + 1, labels = [clean(w.organiser) && "ORGANISING PERSON", clean(w.department) && "ORGANIZING DEPARTMENT"].filter(Boolean) as string[];
+  const oz = P.wz + 1.5, labels = [clean(w.organiser) && "ORGANISING PERSON", clean(w.department) && "ORGANIZING DEPARTMENT"].filter(Boolean) as string[];
   P.org.forEach((lines, i) => {
-    ry += 22; text(labels[i], rX, ry + 10, 13, bold, GREY, 2);
-    lines.forEach((l, k) => text(l, rX, ry + 34 + k * oz * 1.25, oz, bold));
-    ry += 34 + (lines.length - 1) * oz * 1.25 + 16;
+    ry += 22; text(labels[i], rX, ry + 12, 16, bold, BLUE, 2.2);
+    lines.forEach((l, k) => text(l, rX, ry + 40 + k * oz * 1.25, oz, bold));
+    ry += 40 + (lines.length - 1) * oz * 1.25 + 16;
   });
 
   // Faculty
   if (people.length) {
     const facTop = P.facTop;
     page.drawRectangle({ x: inL, y: Y(facTop - 18), width: inR - inL, height: 1.5, color: LINE });
-    text("FACULTY", inL, facTop + 17, 14.5, bold, BLUE, 2.2);
-    const cnt = `${people.length} TRAINER${people.length === 1 ? "" : "S"}`, cntW = tw(cnt, bold, 14, 0.6) + 24, cx0 = inL + tw("FACULTY", bold, 14.5, 2.2) + 14;
+    text("FACULTY", inL, facTop + 19, 16, bold, BLUE, 2.2);
+    const cnt = `${people.length} TRAINER${people.length === 1 ? "" : "S"}`, cntW = tw(cnt, bold, 15, 0.6) + 24, cx0 = inL + tw("FACULTY", bold, 16, 2.2) + 14;
     rr(cx0, facTop, cntW, 28, 14, { color: hex("#EAF2F9") });
-    text(cnt, cx0 + 12, facTop + 19, 14, bold, NAVY, 0.6);
+    text(cnt, cx0 + 12, facTop + 19.5, 15, bold, NAVY, 0.6);
     const cw = (inR - inL - (P.cols - 1) * 14) / P.cols, textW = cw - 32 - 46 - 14;
     let rowTop = facTop + 26 + 14;
     for (let r = 0; r < P.rows.length; r++) {
@@ -362,9 +376,9 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
         const tx = x + 16 + 46 + 14;
         const nl = P.names[i];
         let ty = rowTop + 32;
-        nl.forEach((l, k) => text(l, tx, ty + k * 21, 17.5, bold));
-        ty += (nl.length - 1) * 21 + 20;
-        text(p.role, tx, ty, 12.5, bold, BLUE, 1.6);
+        nl.forEach((l, k) => text(l, tx, ty + k * 23, 19, bold));
+        ty += (nl.length - 1) * 23 + 21;
+        text(p.role, tx, ty, 13.5, bold, BLUE, 1.6);
         ty += 4;
         P.detail[i].forEach((l) => { ty += P.dz * 1.35; text(l, tx, ty, P.dz, reg, GREY); });
       }
@@ -374,7 +388,7 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
 
   // footer (kept, LNH 30 Nov 2026): email | phone | website
   const foot = [clean(ev.contactEmail), clean(ev.contactPhone), `${appUrl().replace(/^https?:\/\//, "")}/workshops`].filter(Boolean).join("   |   ");
-  centre(foot, W / 2, H - 28, fit(foot, med, 21, 13, W - 80), med);
+  centre(foot, W / 2, H - 28, fit(foot, med, 22, 13, W - 80), med);
 
   // a flyer that does not fit: staff preview only (Marketing cannot approve it), with the reason on top
   if (!fitRes.ok) {
