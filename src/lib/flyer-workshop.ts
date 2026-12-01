@@ -57,8 +57,30 @@ export function flyerVenue(room: string | null, building: string | null) {
   r = r.replace(new RegExp(`^${esc}\\s*[-–—:,]\\s*`, "i"), "").replace(new RegExp(`\\s*[-–—,]?\\s*\\(?${esc}\\)?$`, "i"), "").trim() || r;
   return r.toLowerCase().includes(b.toLowerCase()) ? r : `${r}, ${b}`;
 }
-/** Educational objectives → bullets (one per line; leading bullets, dashes or numbers dropped) */
-export const highlightItems = (t?: string | null) => (t ?? "").split(/\r?\n/).map((x) => clean(x.replace(/^\s*(?:[-*•·▪◦●]|\d+[.)])\s*/, ""))).filter(Boolean);
+/** Educational objectives → bullets (one per line; leading bullets, dashes or numbers dropped). 1 Dec 2026: quotation marks
+ *  around the text and lead-in lines ending in ":" ("By the end of the session participants will be able to:") are not shown. */
+const unquote = (x: string) => x.replace(/^["“”'‘’]+\s*/, "").replace(/\s*["“”'‘’]+$/, "").trim();
+export const highlightItems = (t?: string | null) => (t ?? "").split(/\r?\n/)
+  .map((x) => clean(unquote(clean(unquote(clean(x)).replace(/^\s*(?:[-*•·▪◦●]|\d+[.)])\s*/, "")))))
+  .filter((x) => x && !/[:：]$/.test(x));
+/** A facilitator box typed as "1. Dr A B : Professor at X", "Dr A B - Senior Lecturer", "A B, Chief Pharmacist, PKLI" or
+ *  "Dr A B Assistant Professor (Co-Lead)" (before the separate affiliation box, 1 Dec 2026): bullets, numbering and a
+ *  "Facilitators:" / "Speaker" heading are dropped, and the designation goes under the name as the affiliation.
+ *  Display only: the saved data is not changed. A line that is only a heading gives an empty name (not shown). */
+const DESIG = String.raw`(?:(?:Senior|Sr\.?|Assistant|Associate|Asst\.?|Assoc\.?|Consultant|Chief|Head|Lead|Staff|Clinical)\s+)*(?:Professor|Prof\b|Lecturer|Consultant|Registrar|Resident|Fellow|Physiotherapist|Pharmacist|Nurse|Surgeon|Physician|Director|Head|Manager|Instructor|Trainer|Psychologist|Dietitian|Technologist|Coordinator)\b`;
+export function splitPerson(name: string, affiliation?: string | null) {
+  let n = clean(name).replace(/^(?:[-*•·▪◦●]\s*)+/, "").replace(/^\(?\d{1,2}\s*[.)\-:]\s*/, "")
+    .replace(/^(?:facilitators?|speakers?|trainers?|faculty|resource persons?)(?:\s*[:\-–—]\s*|\s*$)/i, "");
+  let a = clean(affiliation), rest = "";
+  const words = (x: string) => x.replace(/^(?:(?:prof|dr|mr|ms|mrs|miss|engr)(?:\.\s*|\s+))+/i, "").split(/\s+/).filter(Boolean).length;
+  const cut = (re: RegExp, min = 1) => { const m = n.match(re); if (m && words(m[1]) >= min && /[A-Za-z]{2}/.test(m[2])) { n = m[1].trim(); rest = m[2].trim(); return true; } return false; };
+  cut(/^(.+?)\s*(?:[:：]|\s[-–—]|[–—])\s*(.+)$/) || cut(/^(.+?)\s*,\s*(.+)$/) || cut(new RegExp(`^(.+?)\\s*-\\s*(${DESIG}.*)$`, "i"))
+    || cut(new RegExp(`^(.+?\\S)\\s+(${DESIG}.*)$`, "i"), 2);
+  const par = n.match(/^(.+?)\s*\(([^()]+)\)$/);            // "Dr A B (Lead Facilitator)" -> "Lead Facilitator" under the name
+  if (par && words(par[1]) >= 2) { n = par[1].trim(); rest = rest ? `${par[2]}, ${rest}` : par[2]; }
+  if (rest) a = !a ? rest : a.toLowerCase().includes(rest.toLowerCase()) ? a : `${rest}, ${a}`;
+  return { name: n.replace(/[,;:.\-–—]+$/, "").trim(), affiliation: a };
+}
 /** Target audience → bullets (comma-separated in one line, LNH 30 Nov 2026; new lines and semicolons also split) */
 export const audienceItems = (t?: string | null) => (t ?? "").split(/[,;\n]/).map((x) => clean(x.replace(/^\s*(?:[-*•·]|and\s)\s*/i, ""))).filter(Boolean);
 
@@ -198,9 +220,9 @@ export async function workshopFlyerPdf(w: WorkshopFlyer, ev: Ev) {
   const fac = w.facilitators.filter((f) => clean(f.name)).slice(0, 8);
   const people = [
     ...(w.leadFaculty ? [{ name: clean(w.leadFaculty), role: "WORKSHOP DIRECTOR", detail: clean(w.facultyDegrees) }] : []),
-    ...fac.map((f) => ({ name: clean(f.name), role: "FACILITATOR", detail: clean(f.affiliation) })),
+    ...fac.map((f) => splitPerson(f.name, f.affiliation)).filter((f) => f.name).map((f) => ({ name: f.name, role: "FACILITATOR", detail: f.affiliation })),
   ];
-  const initials = (n: string) => { const p = n.replace(/^(prof\.?|dr\.?|mr\.?|ms\.?|mrs\.?|assoc\.?|asst\.?)\s+/gi, "").replace(/^(prof\.?|dr\.?)\s+/gi, "").replace(/[^A-Za-z\s-]/g, " ").split(/\s+/).filter(Boolean); return ((p[0]?.[0] ?? "") + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase() || "•"; };
+  const initials = (n: string) => { const p = n.replace(/^(?:(?:prof|dr|mr|ms|mrs|miss|assoc|asst|engr)(?:\.\s*|\s+))+/i, "").replace(/[^A-Za-z\s-]/g, " ").split(/\s+/).filter(Boolean); return ((p[0]?.[0] ?? "") + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase() || "•"; };
 
   // the layout at a given size step; the card may grow down over the campus scene, never past the footer
   const maxBottom = H - 70;
