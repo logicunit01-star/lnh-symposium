@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { asc, desc, eq } from "drizzle-orm";
-import { Ban, Download, ExternalLink, FileSpreadsheet, Lock, Pencil, Users } from "lucide-react";
+import { AlertTriangle, Ban, Download, ExternalLink, FileSpreadsheet, Image as ImageIcon, Lock, Pencil, Users } from "lucide-react";
 import { db, schema as s } from "@/lib/db";
 import { requirePerm, staffScope } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { getEvent } from "@/lib/event";
+import { flyerInput, workshopFlyerCheck } from "@/lib/flyer-workshop";
 import { CATEGORY_LABEL, DECISION_LABEL, LOW_FILL, wpWorkshops } from "@/lib/wp";
 import { PageTitle } from "@/components/admin/ui";
 import { Bar, WpStatus, pct } from "@/components/admin/wp";
@@ -32,6 +33,8 @@ export default async function WorkshopDetail({ params, searchParams }: { params:
   const free = w.capacity ? Math.max(0, w.capacity - row.booked) : 0;
   const daysTo = Math.ceil((w.startsAt.getTime() - Date.now()) / 864e5);
   const weekLabel = w.themeWeek ? ev.themeWeeks[w.themeWeek - 1]?.label : null;
+  // 2 Dec 2026: the flyer can be previewed from submission, so the department can check it (and shorten Form A) before the decision
+  const flyerFit = w.status !== "REJECTED" ? await workshopFlyerCheck(flyerInput(w, venue), ev) : null;
 
   const F = ({ l, v }: { l: string; v: React.ReactNode }) => <div><dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{l}</dt><dd className="mt-0.5 text-sm text-slate-800">{v || <span className="text-slate-400">—</span>}</dd></div>;
 
@@ -44,12 +47,18 @@ export default async function WorkshopDetail({ params, searchParams }: { params:
           {/* 23 Nov 2026 (LNH): workshop details as PDF for the Chair */}
           <a href={`/api/admin/workshops/pdf?id=${w.id}`} className="a-btn-ghost"><Download className="h-4 w-4" />Details PDF</a>
           <a href={`/api/admin/workshops/pdf?id=${w.id}&format=xlsx`} className="a-btn-ghost"><FileSpreadsheet className="h-4 w-4" />Details Excel</a>
-          {w.status === "APPROVED" && <a href={`/workshops/${w.slug}/flyer`} className="a-btn-ghost"><Download className="h-4 w-4" />{w.flyerStatus === "APPROVED" ? "Flyer PDF" : "Flyer preview"}</a>}
+          {w.status === "APPROVED" ? <a href={`/workshops/${w.slug}/flyer`} className="a-btn-ghost"><Download className="h-4 w-4" />{w.flyerStatus === "APPROVED" ? "Flyer PDF" : "Flyer preview"}</a>
+            : w.status !== "REJECTED" && <a href={`/workshops/${w.slug}/flyer`} target="_blank" className="a-btn-ghost" title="How the flyer will look, from the details saved on Form A"><ImageIcon className="h-4 w-4" />Preview flyer</a>}
           {w.status === "APPROVED" && <Link href={`/workshops#${w.slug}`} target="_blank" className="a-btn-ghost"><ExternalLink className="h-4 w-4" />Catalogue</Link>}
           {can(u, "sessions") && <Link href={`/admin/sessions/${w.id}`} className="a-btn-primary"><Users className="h-4 w-4" />Participants</Link>}
         </>} />
 
-      {searchParams.saved && <p className="mb-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Saved. The committee sees this request in the approvals queue.</p>}
+      {searchParams.saved && <p className="mb-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Saved. The committee sees this request in the approvals queue.{w.status !== "APPROVED" && <> You can <a href={`/workshops/${w.slug}/flyer`} target="_blank" className="font-semibold underline">preview the flyer</a> made from these details.</>}</p>}
+      {flyerFit && !flyerFit.ok && (
+        <p role="status" className="mb-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span><b>Flyer: </b>{flyerFit.message.replace("Ask the department to shorten it on Form A; t", canEdit ? "Shorten it on Form A (Edit); t" : "T")} Marketing cannot approve the flyer until it fits.</span>
+        </p>
+      )}
       {searchParams.locked && <p className="mb-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">This request is locked after the committee decision, or you cannot edit it.</p>}
       {searchParams.err === "note" && <p className="mb-4 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-800">Give the reason when rejecting a request.</p>}
 

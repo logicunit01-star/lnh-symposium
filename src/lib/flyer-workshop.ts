@@ -117,7 +117,7 @@ const ICONS: Record<string, string[]> = {
 
 export type FlyerFit = { ok: boolean; message: string };
 /** The flyer PDF (A4). A flyer that does not fit is still drawn for the staff preview, with a red "does not fit" notice. */
-export async function workshopFlyerPdf(w: WorkshopFlyer, ev: Ev) { return (await buildFlyer(w, ev)).pdf; }
+export async function workshopFlyerPdf(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {}) { return (await buildFlyer(w, ev, o)).pdf; }
 /** Does the content fit on the A4 flyer above the campus building, with nothing cut? (checked before Marketing approves) */
 export async function workshopFlyerCheck(w: WorkshopFlyer, ev: Ev): Promise<FlyerFit> { return (await buildFlyer(w, ev)).fit; }
 /** The flyer input from a workshop record and its venue */
@@ -135,7 +135,7 @@ export function flyerInput(w: {
   };
 }
 
-async function buildFlyer(w: WorkshopFlyer, ev: Ev): Promise<{ pdf: Uint8Array; fit: FlyerFit }> {
+async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {}): Promise<{ pdf: Uint8Array; fit: FlyerFit }> {
   const A = await load();
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
@@ -380,6 +380,9 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev): Promise<{ pdf: Uint8Array; 
   if (!fitRes.ok) {
     page.drawRectangle({ x: 0, y: H - 30, width: W, height: 30, color: RED });
     centre("PREVIEW ONLY: DOES NOT FIT ON THE A4 FLYER, SHORTEN THE TEXT ON FORM A", W / 2, 21, 15, bold, WHITE, 1);
+  } else if (o.notice) { // e.g. a preview before the committee approves the workshop (2 Dec 2026)
+    page.drawRectangle({ x: 0, y: H - 30, width: W, height: 30, color: NAVY });
+    centre(clean(o.notice).toUpperCase(), W / 2, 21, fit(clean(o.notice).toUpperCase(), bold, 15, 10, W - 40, 1), bold, WHITE, 1);
   }
 
   page.scale(595.28 / W, 595.28 / W); // A4 width; the height is A4 at most (841.89 pt)
