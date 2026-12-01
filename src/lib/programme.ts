@@ -37,11 +37,14 @@ export const sessionProposalInput = z.preprocess(dropHiddenPresenters, z.object(
 }).superRefine((d, ctx) => {
   const special = d.sessionFormat === "PLENARY" || d.sessionFormat === "DEBATE";
   const need: ["chair" | "coChair" | "moderator", boolean][] = [["chair", !special], ["coChair", false], ["moderator", true]]; // co-chair optional for every session (LNH, 26 Nov 2026)
+  // 2 Dec 2026: only the chairperson's and moderator's NAMES are required; contact numbers and emails are optional
+  // (checked only when entered), and the co-chairperson is optional altogether
   for (const [k, required] of need) {
     const v = d[k];
-    if (!required && !v.name && !v.phone && !v.email) continue;
-    const r = person.safeParse(v);
-    if (!r.success) r.error.issues.forEach((i) => ctx.addIssue({ code: "custom", path: [k, ...i.path], message: i.message }));
+    if (required && v.name.length < 2) ctx.addIssue({ code: "custom", path: [k, "name"], message: "Name required" });
+    if (!required && !v.name && (v.phone || v.email)) ctx.addIssue({ code: "custom", path: [k, "name"], message: "Name required" });
+    if (v.phone && v.phone.length < 7) ctx.addIssue({ code: "custom", path: [k, "phone"], message: "Enter a valid contact number" });
+    if (v.email && !z.string().email().safeParse(v.email).success) ctx.addIssue({ code: "custom", path: [k, "email"], message: "Valid email required" });
   }
   if (d.sessionFormat === "OTHER" && !d.formatOther) ctx.addIssue({ code: "custom", path: ["formatOther"], message: "Please specify the session type" });
   // Panelists and guest/invited speakers are optional for department sessions (Dashboard Instructions, revised 06-11-2026).
