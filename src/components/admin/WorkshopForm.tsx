@@ -178,7 +178,7 @@ export function WorkshopForm({ venues, weeks, window, fixedDepartment, departmen
           <div className="sm:col-span-2"><L hint={committee && init.id ? "(finalised title, set by the committee)" : init.id ? undefined : "(proposed title; the committee finalises it)"} flyer>Workshop title</L><input name="title" required minLength={5} maxLength={100} defaultValue={init.title ?? ""} onInput={(e) => setTitleLen(e.currentTarget.value.length)} className="a-input" placeholder="e.g. Critical Care Day: Ventilation and Bedside Ultrasound" />
             <p className={`mt-1 text-xs ${titleLen > 70 ? "text-amber-700" : "text-slate-400"}`}>{titleLen}/100 characters · best under 70 for the flyer{titleLen > 70 ? " (a longer title prints in a smaller font)" : ""}</p>
             {init.proposedTitle && init.proposedTitle !== init.title && <p className="mt-1 text-xs text-slate-500">Proposed title: “{init.proposedTitle}”</p>}</div>
-          <div><L flyer>Organising person</L><input name="organiser" required defaultValue={init.organiser ?? ""} className="a-input" placeholder="Dr. Firstname Lastname, designation" /></div>
+          <div><L flyer>Organizing person</L><input name="organiser" required defaultValue={init.organiser ?? ""} className="a-input" placeholder="Dr. Firstname Lastname, designation" /></div>
           <div><L flyer>Workshop mode</L><select name="mode" value={mode} onChange={(e) => setMode(e.target.value)} className="a-input">{MODES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
           <div><L>Category</L>
             <select name="category" defaultValue={init.category ?? "A"} className="a-input"><option value="A">A · Multidisciplinary</option><option value="B">B · Departmental</option></select></div>

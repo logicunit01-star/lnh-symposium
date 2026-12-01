@@ -101,7 +101,7 @@ export async function submitWorkshop(_: FormResult, f: FormData): Promise<FormRe
   }
   if (onlineLink && !/^https?:\/\/\S+$/i.test(onlineLink)) return { error: "The online link must start with https://" };
   const organiser = str(f, "organiser"), objectives = str(f, "objectives"), targetAudience = str(f, "targetAudience");
-  if (!organiser) return { error: "Enter the organising person." };
+  if (!organiser) return { error: "Enter the organizing person." };
   if (!objectives) return { error: "Enter the educational objectives." };
   if (!targetAudience) return { error: "Enter the target audience." };
   // facilitators (LNH 30 Nov 2026): up to 8, each with an optional affiliation of at most 70 words

@@ -160,7 +160,7 @@ export async function workshopDetailPdf(r: WpRow, o: { eventName: string; depart
     [w.days > 1 ? "Dates" : "Date", `${dateText(r)}${w.days > 1 ? ` (${w.days} full days)` : ""}`], ["Time (24h)", r.time.replace("–", "-")], ["Venue", venueText(r)],
     ["Mode", { ONSITE: "Onsite", ONLINE: "Online", HYBRID: "Hybrid" }[w.mode] ?? w.mode], ["Seat cap", w.capacity], ["Fee", pkr(w.fee)],
     ["Format", w.format], ["Target audience", w.targetAudience],
-    ["Organising person", w.organiser], ["Contributing departments", o.departments.join(", ")], ["Submitted", w.submittedAt ? fmtDateTime(w.submittedAt) : null],
+    ["Organizing person", w.organiser], ["Contributing departments", o.departments.join(", ")], ["Submitted", w.submittedAt ? fmtDateTime(w.submittedAt) : null],
     ...(w.onlineLink ? [["Online link", w.onlineLink] as [string, string]] : []),
   ]);
   if (w.description) { heading("Description"); para(w.description); }

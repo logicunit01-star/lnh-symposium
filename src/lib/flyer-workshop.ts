@@ -9,7 +9,7 @@ import { appUrl, fmtTime24 } from "./utils";
 /**
  * Pre-symposium workshop e-flyer, final template (approved 30 Nov 2026): the light "E" design (header with logo, 9th LNH Symposium,
  * dates and theme; white card with pills, title, facts with icons, QR card with the workshop ID; Workshop Highlights; Who Should Attend;
- * organising person and organizing department; faculty cards; campus scene; contact footer), generated from the Form A record.
+ * organizing person and organizing department; faculty cards; campus scene; contact footer), generated from the Form A record.
  * Content rules from LNH (Hamza, 30 Nov 2026), unchanged:
  * - 2 Dec 2026 (decision): the flyer summary (required, max 140 characters) is printed under the title; the educational objectives
  *   are NOT printed (no Workshop Highlights). Who Should Attend = target audience, comma-separated, one bullet each
@@ -248,7 +248,7 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
   const qrTop = cardTop + 30 + 38 + 16, qrH = 284;
   const rule2 = Math.max(factsBottom, qrTop + qrH + 17) + 24;
 
-  // who should attend | organising person / organizing department (2 Dec 2026: the educational objectives are not printed)
+  // who should attend | organizing person / organizing department (2 Dec 2026: the educational objectives are not printed)
   const whoItems = audienceItems(w.targetAudience);
   const hlX = inL, hlW = 607, rX = inL + 643, rW = inR - (inL + 643);
   const secTop = rule2 + 18;
@@ -343,7 +343,7 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
   rr(qrX + 26, qrTop + qrH + 12, 184, 5, 2.5, { color: CYAN });
 
   page.drawRectangle({ x: inL, y: Y(rule2 + 1.5), width: inR - inL, height: 1.5, color: LINE });
-  // Who should attend (left), organising person and organizing department (right)
+  // Who should attend (left), organizing person and organizing department (right)
   text("WHO SHOULD ATTEND", hlX, secTop + 14, LZ, med, BLUE, LT);
   let wy = secTop + 30 + VZ * 0.9;
   P.who.forEach((lines) => {
@@ -352,7 +352,7 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
     wy += lines.length * VL;
   });
   let ry = secTop - 22;
-  const oz = VZ, labels = [clean(w.organiser) && "ORGANISING PERSON", clean(w.department) && "ORGANIZING DEPARTMENT"].filter(Boolean) as string[];
+  const oz = VZ, labels = [clean(w.organiser) && "ORGANIZING PERSON", clean(w.department) && "ORGANIZING DEPARTMENT"].filter(Boolean) as string[];
   P.org.forEach((lines, i) => {
     ry += 22; text(labels[i], rX, ry + 14, LZ, med, BLUE, LT);
     lines.forEach((l, k) => text(l, rX, ry + 42 + k * VL, oz, bold, NAVY));
