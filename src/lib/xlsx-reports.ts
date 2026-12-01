@@ -11,24 +11,65 @@ const venue = (r: WpRow) => (r.w.mode === "ONLINE" ? "Online" : r.venue?.name ??
 const pkDay = (d: string) => new Date(`${d}T00:00:00+05:00`);
 const generated = () => `Generated ${fmtDate(new Date(), { day: "numeric", month: "short", year: "numeric" })} · 9th LNH Symposium portal`;
 
-/** Workshop Programme: every workshop in the console filter. */
-export function workshopsListSheets(rows: WpRow[], o: { eventName: string; filter: string }): Sheet[] {
-  const booked = rows.reduce((a, r) => a + r.booked, 0), paid = rows.reduce((a, r) => a + r.confirmed, 0), cap = rows.reduce((a, r) => a + (r.w.capacity ?? 0), 0), income = rows.reduce((a, r) => a + r.income, 0);
-  return [{
-    name: "Workshops",
-    title: `${o.eventName}: pre-symposium workshops`,
-    subtitle: `${o.filter || "All workshops"} · ${generated()}`,
-    columns: ["Workshop ID", { h: "Title", w: 46 }, "Department", "Category", "Theme week", "Start", "End", "Time (24h)", "Days", { h: "Venue", w: 30 }, "Building", "Mode",
-      { h: "Workshop Director", w: 26 }, "Director contact", "Seat cap", "Registered", "Paid", "Checked in", "Waiting list", "Fill (%)", "Fee (PKR)", "Income (PKR)",
-      "Status", "Locked", { h: "Committee note / reason for rejection", w: 50 }, "Decided on", "Low-fill decision", "Venue clash"],
-    rows: rows.map((r) => [
-      r.w.workshopNo, r.w.title, r.w.department, r.w.category ? CATEGORY_LABEL[r.w.category] : "", r.w.themeWeek ? `Week ${r.w.themeWeek}` : "",
-      r.w.startsAt, r.w.endsAt, r.time.replace("–", "-"), r.w.days, venue(r), r.w.mode === "ONLINE" ? "" : r.venue?.building ?? "", MODE[r.w.mode] ?? r.w.mode,
-      r.w.leadFaculty, r.w.facultyContact, r.w.capacity, r.booked, r.confirmed, r.attended, r.waiting, r.w.capacity ? Math.round(r.fill * 100) : null, r.w.fee, r.income,
-      status(r), r.w.locked, r.w.reviewNote, r.w.reviewedAt, r.w.coChairDecision ? DECISION_LABEL[r.w.coChairDecision] : "", r.clash ? "Clash" : "",
-    ]),
-    totals: ["Total", `${rows.length} workshop${rows.length === 1 ? "" : "s"}`, "", "", "", null, null, "", null, "", "", "", "", "", cap, booked, paid, rows.reduce((a, r) => a + r.attended, 0), rows.reduce((a, r) => a + r.waiting, 0), null, null, income, "", "", "", null, "", ""],
-  }];
+const FLYER: Record<string, string> = { PENDING: "Awaiting Marketing review", APPROVED: "Approved", CHANGES: "Changes requested" };
+const lines = (t?: string | null) => (t ?? "").replace(/\r\n?/g, "\n").trim();
+const facilitatorText = (r: WpRow) => (r.w.facilitatorNames ?? []).map((n, i) => (r.w.facilitatorAffiliations?.[i] ? `${n} (${r.w.facilitatorAffiliations[i]})` : n)).join("\n");
+const equipmentText = (r: WpRow) => (r.w.equipment ?? []).map((e) => `${e.item}${e.qty ? ` x ${e.qty}` : ""}${e.source ? ` (${e.source})` : ""}`).join("\n");
+
+/** Workshop Programme: every workshop in the console filter, with ALL its Form A data (1 Dec 2026), one row per workshop,
+ *  plus one row per facilitator and per equipment item on their own sheets so they can be filtered. */
+export function workshopsListSheets(rows: WpRow[], o: { eventName: string; filter: string; departments?: Map<string, string[]>; submittedBy?: Map<string, string>; site?: string }): Sheet[] {
+  type Col = [h: string | { h: string; w?: number }, v: (r: WpRow) => unknown, total?: (rs: WpRow[]) => unknown];
+  const sum = (f: (r: WpRow) => number) => (rs: WpRow[]) => rs.reduce((a, r) => a + (f(r) || 0), 0);
+  const cols: Col[] = [
+    ["Workshop ID", (r) => r.w.workshopNo, () => "Total"],
+    [{ h: "Title", w: 46 }, (r) => r.w.title, (rs) => `${rs.length} workshop${rs.length === 1 ? "" : "s"}`],
+    [{ h: "Title as first proposed", w: 40 }, (r) => r.w.proposedTitle],
+    ["Status", (r) => status(r)], ["Locked", (r) => r.w.locked],
+    ["Organizing department", (r) => r.w.department],
+    [{ h: "Contributing departments", w: 34 }, (r) => (o.departments?.get(r.w.id) ?? []).join(", ")],
+    ["Category", (r) => (r.w.category ? CATEGORY_LABEL[r.w.category] : "")], ["Theme week", (r) => (r.w.themeWeek ? `Week ${r.w.themeWeek}` : "")],
+    ["Start", (r) => r.w.startsAt], ["End", (r) => r.w.endsAt], ["Time (24h)", (r) => r.time.replace("–", "-")], ["Days", (r) => r.w.days],
+    [{ h: "Venue", w: 30 }, (r) => venue(r)], ["Building", (r) => (r.w.mode === "ONLINE" ? "" : r.venue?.building ?? "")], ["Floor", (r) => (r.w.mode === "ONLINE" ? "" : r.venue?.floor ?? "")],
+    ["Mode", (r) => MODE[r.w.mode] ?? r.w.mode], [{ h: "Online link", w: 30 }, (r) => r.w.onlineLink], ["Format", (r) => r.w.format],
+    ["Seat cap", (r) => r.w.capacity, sum((r) => r.w.capacity ?? 0)], ["Fee (PKR)", (r) => r.w.fee], ["Early-bird fee (PKR)", (r) => r.w.earlyFee], ["CME hours", (r) => r.w.cmeHours],
+    [{ h: "Target audience", w: 40 }, (r) => r.w.targetAudience], [{ h: "Organising person", w: 26 }, (r) => r.w.organiser],
+    [{ h: "Description", w: 60 }, (r) => lines(r.w.description)], [{ h: "Educational objectives", w: 70 }, (r) => lines(r.w.objectives)],
+    [{ h: "Preliminary programme", w: 70 }, (r) => lines(r.w.prelimProgramme)],
+    [{ h: "Workshop Director", w: 26 }, (r) => r.w.leadFaculty], [{ h: "Director degrees", w: 30 }, (r) => r.w.facultyDegrees], ["Director contact", (r) => r.w.facultyContact],
+    [{ h: "Director profile", w: 60 }, (r) => lines(r.w.facultyProfile)],
+    [{ h: "Facilitators (name and affiliation)", w: 60 }, facilitatorText], ["Number of facilitators", (r) => r.w.facilitators, sum((r) => r.w.facilitators)],
+    ["Volunteers", (r) => r.w.volunteers, sum((r) => r.w.volunteers)], ["Technicians", (r) => r.w.technicians, sum((r) => r.w.technicians)],
+    [{ h: "Equipment and consumables", w: 50 }, equipmentText],
+    ["Registered", (r) => r.booked, sum((r) => r.booked)], ["Paid", (r) => r.confirmed, sum((r) => r.confirmed)], ["Checked in", (r) => r.attended, sum((r) => r.attended)],
+    ["Waiting list", (r) => r.waiting, sum((r) => r.waiting)], ["Fill (%)", (r) => (r.w.capacity ? Math.round(r.fill * 100) : null)], ["Income (PKR)", (r) => r.income, sum((r) => r.income)],
+    [{ h: "Submitted by", w: 24 }, (r) => o.submittedBy?.get(r.w.id) ?? ""], ["Submitted on", (r) => r.w.submittedAt], ["Decided on", (r) => r.w.reviewedAt],
+    [{ h: "Committee note / reason for rejection", w: 50 }, (r) => r.w.reviewNote], ["Low-fill decision", (r) => (r.w.coChairDecision ? DECISION_LABEL[r.w.coChairDecision] : "")],
+    ["Venue clash", (r) => (r.clash ? "Clash" : "")], ["Flyer", (r) => (r.w.status === "APPROVED" ? FLYER[r.w.flyerStatus ?? "PENDING"] ?? r.w.flyerStatus : "")],
+    [{ h: "Flyer note", w: 40 }, (r) => r.w.flyerNote], ["Created on", (r) => r.w.createdAt],
+    [{ h: "Workshop page", w: 50 }, (r) => (o.site ? `${o.site}/workshops/${r.w.slug}` : r.w.slug)],
+  ];
+  const sub = `${o.filter || "All workshops"} · ${generated()}`;
+  return [
+    {
+      name: "Workshops", title: `${o.eventName}: pre-symposium workshops`, subtitle: sub,
+      columns: cols.map((c) => c[0]), rows: rows.map((r) => cols.map((c) => c[1](r) as never)),
+      totals: cols.map((c) => (c[2] ? c[2](rows) : null) as never),
+    },
+    {
+      name: "Facilitators", title: "Facilitators", subtitle: `One row per facilitator · ${sub}`,
+      columns: ["Workshop ID", { h: "Workshop", w: 44 }, "Department", "Status", "No.", { h: "Name", w: 32 }, { h: "Affiliation", w: 70 }],
+      rows: rows.flatMap((r) => [
+        ...(r.w.leadFaculty ? [[r.w.workshopNo, r.w.title, r.w.department, status(r), "Director", r.w.leadFaculty, r.w.facultyDegrees] as never[]] : []),
+        ...(r.w.facilitatorNames ?? []).map((n, i) => [r.w.workshopNo, r.w.title, r.w.department, status(r), i + 1, n, r.w.facilitatorAffiliations?.[i] ?? ""] as never[]),
+      ]),
+    },
+    {
+      name: "Equipment", title: "Equipment and consumables", subtitle: `One row per item · ${sub}`,
+      columns: ["Workshop ID", { h: "Workshop", w: 44 }, "Department", "Status", "Start", { h: "Item", w: 40 }, "Qty", { h: "Source", w: 30 }],
+      rows: rows.flatMap((r) => (r.w.equipment ?? []).map((e) => [r.w.workshopNo, r.w.title, r.w.department, status(r), r.w.startsAt, e.item, Number(e.qty) || e.qty, e.source] as never[])),
+    },
+  ];
 }
 
 type Hist = { fromStatus: string | null; toStatus: string; userName: string | null; note: string | null; createdAt: Date };
