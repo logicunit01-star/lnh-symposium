@@ -46,7 +46,7 @@ export function SessionProposalForm({ slots, departments, fixedDept, templates, 
   const fixedSlots = slots.filter((s) => s.special === d.sessionFormat);
   const days = useMemo(() => [...new Set(openSlots.map((s) => s.day))], [openSlots]);
   const set = (patch: Partial<typeof d>) => setD({ ...d, ...patch });
-  const payload = JSON.stringify({ ...d, expectedAudience: Number(d.expectedAudience) || 0, panelists: d.panelists, speakers: d.speakers, presenters: d.presenters.map(({ coAuthors, lookup, ...x }) => x) });
+  const payload = JSON.stringify({ ...d, expectedAudience: Number(d.expectedAudience) || 0, panelists: d.panelists, speakers: d.speakers, presenters: d.hasPresenters ? d.presenters.map(({ coAuthors, lookup, ...x }) => x) : [] }); // No = no presenters are sent (2 Dec 2026)
   const dis = !!readOnly;
   const pre = d.prefill && !special;
 

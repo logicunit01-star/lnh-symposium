@@ -17,7 +17,11 @@ const blank = { name: "", phone: "", email: "" };
 
 /** Scientific Sessions' Program Details form (SC Agenda form, Oct 2026). Plenary and debate sessions (committee only) need
  *  keynote speaker(s), panelists and a moderator; chair and co-chair are optional for them. */
-export const sessionProposalInput = z.object({
+// 2 Dec 2026 (LNH): with "Research / oral presentations" set to No, the presenter rows (hidden on the form) are dropped
+// before validation, so half-filled hidden rows no longer block saving.
+const dropHiddenPresenters = (v: unknown) =>
+  v && typeof v === "object" && (v as { hasPresenters?: unknown }).hasPresenters === false ? { ...(v as object), presenters: [] } : v;
+export const sessionProposalInput = z.preprocess(dropHiddenPresenters, z.object({
   department: z.string().min(2),
   title: z.string().trim().max(200).default(""), // optional (Dashboard Instructions, revised 06-11-2026)
   sessionFormat: z.enum(["INVITED_PAPERS", "PAPERS_ONLY", "GUEST_ONLY", "PANEL", "CASE_BASED", "OTHER", "PLENARY", "DEBATE"]),
@@ -45,7 +49,7 @@ export const sessionProposalInput = z.object({
   if (d.sessionFormat === "PLENARY" && !d.panelists.length) ctx.addIssue({ code: "custom", path: ["panelists"], message: "Add the plenary panelists" });
   if (special && !d.speakers.length) ctx.addIssue({ code: "custom", path: ["speakers"], message: "Add the keynote speaker" });
   if (d.hasPresenters && !d.presenters.length) ctx.addIssue({ code: "custom", path: ["presenters"], message: "Add the research paper presenters" });
-});
+}));
 export type SessionProposal = z.infer<typeof sessionProposalInput>;
 
 /** Secretariat pre-fill (SC V1.0): preferred day/time, expected participants and the department; the department completes the rest. */
