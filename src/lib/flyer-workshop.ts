@@ -27,7 +27,9 @@ export type WorkshopFlyer = {
   slug: string; title: string; department: string | null; format: string | null; mode?: string | null; organiser?: string | null;
   startsAt: Date; endsAt: Date; days?: number; venueName: string | null; building: string | null; workshopNo?: string | null;
   capacity: number | null; fee: number; leadFaculty: string | null; facultyDegrees: string | null;
-  objectives?: string | null; targetAudience?: string | null; facilitators: { name: string; affiliation?: string | null }[];
+  objectives?: string | null; targetAudience?: string | null;
+  flyerHighlights?: string | null; flyerAudience?: string | null; // 2 Dec 2026: short versions from Form A, printed instead when filled
+  facilitators: { name: string; affiliation?: string | null }[];
 };
 type Ev = { name: string; mainTheme: string; contactEmail: string; contactPhone: string; eventDays?: string[] };
 
@@ -124,13 +126,13 @@ export async function workshopFlyerCheck(w: WorkshopFlyer, ev: Ev): Promise<Flye
 export function flyerInput(w: {
   slug: string; title: string; department: string | null; format: string | null; mode: string | null; organiser: string | null; startsAt: Date; endsAt: Date;
   days: number | null; hall: string | null; workshopNo: string | null; capacity: number | null; fee: number; leadFaculty: string | null; facultyDegrees: string | null;
-  objectives: string | null; targetAudience: string | null; facilitatorNames: string[] | null; facilitatorAffiliations?: (string | null)[] | null;
+  objectives: string | null; targetAudience: string | null; flyerHighlights?: string | null; flyerAudience?: string | null; facilitatorNames: string[] | null; facilitatorAffiliations?: (string | null)[] | null;
 }, v?: { name: string | null; building: string | null } | null): WorkshopFlyer {
   return {
     slug: w.slug, title: w.title, department: w.department, format: w.format, mode: w.mode, organiser: w.organiser,
     startsAt: w.startsAt, endsAt: w.endsAt, days: w.days ?? 1, venueName: v?.name ?? w.hall, building: v?.building ?? null, workshopNo: w.workshopNo,
     capacity: w.capacity, fee: w.fee, leadFaculty: w.leadFaculty, facultyDegrees: w.facultyDegrees,
-    objectives: w.objectives, targetAudience: w.targetAudience,
+    objectives: w.objectives, targetAudience: w.targetAudience, flyerHighlights: w.flyerHighlights ?? null, flyerAudience: w.flyerAudience ?? null,
     facilitators: (w.facilitatorNames ?? []).map((name, i) => ({ name, affiliation: w.facilitatorAffiliations?.[i] ?? null })),
   };
 }
@@ -226,7 +228,9 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
   const rule2 = Math.max(factsBottom, qrTop + qrH + 17) + 24;
 
   // highlights | who should attend / organising person / organizing department
-  const hiItems = highlightItems(w.objectives), whoItems = audienceItems(w.targetAudience);
+  // the flyer versions from Form A when filled (2 Dec 2026), otherwise the full objectives / target audience
+  const shortHi = !!clean(w.flyerHighlights), shortWho = !!clean(w.flyerAudience);
+  const hiItems = highlightItems(shortHi ? w.flyerHighlights : w.objectives), whoItems = audienceItems(shortWho ? w.flyerAudience : w.targetAudience);
   const hlX = inL, hlW = 607, rX = inL + 643, rW = inR - (inL + 643);
   const secTop = rule2 + 18;
 
@@ -265,7 +269,7 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
   if (!fitOk) {
     const words = (t?: string | null) => clean(t).split(" ").filter(Boolean).length;
     const lines = Math.ceil((P.bottom - maxBottom) / 20);
-    const parts: [string, number][] = [["educational objectives", words(w.objectives)], ["target audience", words(w.targetAudience)],
+    const parts: [string, number][] = [[shortHi ? "flyer highlights" : "educational objectives (add short flyer highlights)", words(shortHi ? w.flyerHighlights : w.objectives)], [shortWho ? "flyer target audience" : "target audience", words(shortWho ? w.flyerAudience : w.targetAudience)],
       ["facilitator affiliations", people.slice(w.leadFaculty ? 1 : 0).reduce((a, p) => a + words(p.detail), 0)], ["Workshop Director degrees", words(w.facultyDegrees)], ["title", words(w.title)]];
     const big = parts.filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${k}: ${n} words`).join("; ");
     fitRes.message = `The text is too long for the A4 flyer by about ${lines} line${lines === 1 ? "" : "s"}. Ask the department to shorten it on Form A; the longest parts are ${big}.`;

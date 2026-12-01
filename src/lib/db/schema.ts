@@ -263,6 +263,9 @@ export const sessions = pgTable("sessions", {
   organiser: text("organiser"),
   objectives: text("objectives"),
   targetAudience: text("target_audience"),
+  // 2 Dec 2026: optional short versions printed on the e-flyer instead of the full objectives / target audience
+  flyerHighlights: text("flyer_highlights"),
+  flyerAudience: text("flyer_audience"),
   prelimProgramme: text("prelim_programme"),
   mode: text("mode").notNull().default("ONSITE"), // N2: ONSITE | ONLINE | HYBRID
   onlineLink: text("online_link"),

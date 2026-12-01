@@ -8,6 +8,7 @@ import { requirePerm, staffScope } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { getEvent } from "@/lib/event";
 import { flyerInput, workshopFlyerCheck } from "@/lib/flyer-workshop";
+import { FLYER_AUDIENCE_WORDS, FLYER_POINTS, FLYER_POINT_WORDS } from "@/lib/flyer-limits";
 import { themeWeekOf } from "@/lib/demo-content";
 import { sendEmail, emailLayout } from "@/lib/notify";
 import { appUrl, fmtDate, ymdPk } from "@/lib/utils";
@@ -112,6 +113,15 @@ export async function submitWorkshop(_: FormResult, f: FormData): Promise<FormRe
   const longAff = fac.find((x) => x.affiliation && x.affiliation.split(" ").filter(Boolean).length > 70);
   if (longAff) return { error: `The affiliation of ${longAff.name} is longer than 70 words. Please shorten it.` };
   const facilitatorNames = fac.map((x) => x.name.slice(0, 120)), facilitatorAffiliations = fac.map((x) => x.affiliation);
+  // 2 Dec 2026: optional short versions for the e-flyer (printed instead of the full objectives / target audience)
+  const flyerHighlights = str(f, "flyerHighlights"), flyerAudience = str(f, "flyerAudience");
+  if (flyerHighlights) {
+    const pts = flyerHighlights.split(/\r?\n/).map((x) => x.replace(/^\s*(?:[-*•·]|\d+[.)])\s*/, "").trim()).filter(Boolean);
+    if (pts.length > FLYER_POINTS) return { error: `Flyer highlights: at most ${FLYER_POINTS} points (you have ${pts.length}).` };
+    const long = pts.find((x) => x.split(/\s+/).length > FLYER_POINT_WORDS);
+    if (long) return { error: `Flyer highlights: each point at most ${FLYER_POINT_WORDS} words. Shorten “${long.slice(0, 60)}${long.length > 60 ? "…" : ""}”.` };
+  }
+  if (flyerAudience && flyerAudience.split(/\s+/).length > FLYER_AUDIENCE_WORDS) return { error: `Flyer target audience: at most ${FLYER_AUDIENCE_WORDS} words.` };
   if (contact && !PHONE.test(contact.replace(/\s/g, ""))) return { error: "Speaker contact number must look like 0300-1234567." };
 
   // First come, first served: a room booked (or awaiting approval) for an overlapping time cannot be booked again
@@ -123,7 +133,7 @@ export async function submitWorkshop(_: FormResult, f: FormData): Promise<FormRe
     title, description: str(f, "description"), flyerSummary: flyerSummary ?? null, department, format: str(f, "format"),
     category: str(f, "category") === "A" ? "A" : "B", themeWeek: themeWeekOf(date, ev.themeWeeks),
     startsAt, endsAt, venueId, hall: venue ? venue.name : "Online", capacity, days, mode, onlineLink,
-    organiser, objectives, targetAudience, prelimProgramme: str(f, "prelimProgramme"), facilitatorNames, facilitatorAffiliations, fee, earlyFee, // CME hours no longer collected (27 Nov 2026); existing values are left as they are
+    organiser, objectives, targetAudience, flyerHighlights: flyerHighlights ?? null, flyerAudience: flyerAudience ?? null, prelimProgramme: str(f, "prelimProgramme"), facilitatorNames, facilitatorAffiliations, fee, earlyFee, // CME hours no longer collected (27 Nov 2026); existing values are left as they are
     leadFaculty: str(f, "leadFaculty"), facultyDegrees: str(f, "facultyDegrees"), facultyContact: contact, facultyProfile: str(f, "facultyProfile"),
     facilitators: facilitatorNames.length, volunteers: int(f, "volunteers"), technicians: int(f, "technicians"),
     equipment: parseEquipment(str(f, "equipment")),

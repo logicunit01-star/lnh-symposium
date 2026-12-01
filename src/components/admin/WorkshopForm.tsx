@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
-import { AlertTriangle, Building2, CheckCircle2, MapPin, Monitor, Users, X } from "lucide-react";
+import { AlertTriangle, Building2, CheckCircle2, Image as ImageIcon, MapPin, Monitor, Users, X } from "lucide-react";
 import { submitWorkshop, type FormResult } from "@/app/admin/workshops/actions";
 import { CampusMap } from "@/components/CampusMap";
 import { cn } from "@/lib/utils";
+import { FLYER_AUDIENCE_WORDS, FLYER_POINTS, FLYER_POINT_WORDS } from "@/lib/flyer-limits";
 
 type V = { id: string; name: string; building: string; floor: string | null; capacity: number; onlineFacility: string | null; equipment: string | null; mapX: number; mapY: number; directions: string | null };
 export type WorkshopInitial = {
@@ -15,6 +16,7 @@ export type WorkshopInitial = {
   // Workshop Decisions and New Requirements (13 Nov 2026)
   days?: number; proposedTitle?: string | null; organiser?: string | null; objectives?: string | null; targetAudience?: string | null; prelimProgramme?: string | null;
   mode?: string; onlineLink?: string | null; facilitatorNames?: string[]; facilitatorAffiliations?: (string | null)[];
+  flyerHighlights?: string | null; flyerAudience?: string | null; // 2 Dec 2026: optional short versions for the e-flyer
 };
 const MODES = [["ONSITE", "Onsite"], ["ONLINE", "Online"], ["HYBRID", "Hybrid (onsite + online)"]] as const;
 
@@ -31,6 +33,37 @@ const toHM = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${St
 const longDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 type Avail = { clash: { title: string; from: string; to: string; status: string } | null; otherVenues: { id: string; name: string; building: string; capacity: number }[]; otherDates: string[] };
 
+/** 2 Dec 2026: marks a Form A field that is printed on the workshop e-flyer */
+export const OnFlyer = () => (
+  <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-sky-700 ring-1 ring-sky-200" title="This field is printed on the workshop e-flyer">
+    <ImageIcon className="h-3 w-3" aria-hidden />On flyer</span>
+);
+/** Short versions for the e-flyer (2 Dec 2026): limits and the live counter */
+const pointsOf = (t: string) => t.split(/\r?\n/).map((x) => x.replace(/^\s*(?:[-*•·]|\d+[.)])\s*/, "").trim()).filter(Boolean);
+function FlyerShort({ init }: { init: WorkshopInitial }) {
+  const [hi, setHi] = useState(init.flyerHighlights ?? "");
+  const [aud, setAud] = useState(init.flyerAudience ?? "");
+  const pts = pointsOf(hi), longest = Math.max(0, ...pts.map(words)), aw = words(aud);
+  const hiBad = pts.length > FLYER_POINTS || longest > FLYER_POINT_WORDS, audBad = aw > FLYER_AUDIENCE_WORDS;
+  return (
+    <div className="rounded-xl border border-sky-200 bg-sky-50/50 p-4 sm:col-span-2">
+      <p className="text-sm font-semibold text-slate-800">Short versions for the flyer <span className="font-normal text-slate-500">(optional)</span><OnFlyer /></p>
+      <p className="mt-1 text-xs text-slate-600">Long objectives or audience lists make the flyer crowded. Write a short version here and the flyer prints it instead; the full text above stays on Form A for the committee and the reports. Leave empty to print the full text.</p>
+      <div className="mt-3 grid gap-4">
+        <div><label className="a-label" htmlFor="flyerHighlights">Flyer highlights <span className="ml-1 font-normal text-slate-400">(one point per line; up to {FLYER_POINTS} points, {FLYER_POINT_WORDS} words each; printed as Workshop Highlights)</span></label>
+          <textarea id="flyerHighlights" name="flyerHighlights" rows={4} maxLength={1200} value={hi} onChange={(e) => setHi(e.target.value)} aria-invalid={hiBad} aria-describedby="flyerHighlights-help"
+            className={cn("a-input", hiBad && "border-rose-400")} placeholder={"Plan a revision knee replacement\nManage bone loss and instability\nHands-on with live surgery"} />
+          <p id="flyerHighlights-help" className={cn("mt-1 text-xs", hiBad ? "font-semibold text-rose-600" : "text-slate-400")}>
+            {pts.length ? `${pts.length}/${FLYER_POINTS} points · longest ${longest}/${FLYER_POINT_WORDS} words` : "Empty: the flyer prints the educational objectives"}{hiBad ? " · too long for the flyer, shorten it" : ""}</p></div>
+        <div><label className="a-label" htmlFor="flyerAudience">Flyer target audience <span className="ml-1 font-normal text-slate-400">(separate with commas; up to {FLYER_AUDIENCE_WORDS} words; printed as Who Should Attend)</span></label>
+          <input id="flyerAudience" name="flyerAudience" maxLength={300} value={aud} onChange={(e) => setAud(e.target.value)} aria-invalid={audBad} aria-describedby="flyerAudience-help"
+            className={cn("a-input", audBad && "border-rose-400")} placeholder="e.g. Orthopaedic surgeons, Arthroplasty fellows" />
+          <p id="flyerAudience-help" className={cn("mt-1 text-xs", audBad ? "font-semibold text-rose-600" : "text-slate-400")}>{aud.trim() ? `${aw}/${FLYER_AUDIENCE_WORDS} words` : "Empty: the flyer prints the target audience"}{audBad ? " · too long for the flyer" : ""}</p></div>
+      </div>
+    </div>
+  );
+}
+
 /** Facilitators (LNH 30 Nov 2026): up to 8, each with an optional affiliation of at most 70 words, shown on the e-flyer. */
 export const MAX_FACILITATORS = 8, MAX_AFFILIATION_WORDS = 70;
 const words = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
@@ -40,7 +73,7 @@ function Facilitators({ init }: { init: WorkshopInitial }) {
   const set = (i: number, k: "name" | "affiliation", v: string) => setRows((r) => r.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
   return (
     <div>
-      <p className="a-label">Facilitators <span className="ml-1 font-normal text-slate-400">(up to {MAX_FACILITATORS}; shown on the e-flyer, no photos)</span></p>
+      <p className="a-label">Facilitators <span className="ml-1 font-normal text-slate-400">(up to {MAX_FACILITATORS}, name and affiliation; no photos)</span><OnFlyer /></p>
       {rows.length > MAX_FACILITATORS && <p className="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">This request has {rows.length} facilitators; the e-flyer allows {MAX_FACILITATORS}. Remove {rows.length - MAX_FACILITATORS} before saving.</p>}
       <ol className="space-y-3">
         {rows.map((r, i) => { const n = words(r.affiliation); return (
@@ -116,25 +149,26 @@ export function WorkshopForm({ venues, weeks, window, fixedDepartment, departmen
   }, [date, start, end, venueId, cap, dateErr, init.id, days, online]);
   const blocked = !!dateErr || (!online && !!avail?.clash);
   const week = useMemo(() => { let w = 0; weeks.forEach((x, i) => { if (date >= x.from) w = i + 1; }); return w; }, [date, weeks]);
-  const L = ({ children, hint }: { children: React.ReactNode; hint?: string }) => <label className="a-label">{children}{hint && <span className="ml-1 font-normal text-slate-400">{hint}</span>}</label>;
+  const L = ({ children, hint, flyer }: { children: React.ReactNode; hint?: string; flyer?: boolean }) => <label className="a-label">{children}{hint && <span className="ml-1 font-normal text-slate-400">{hint}</span>}{flyer && <OnFlyer />}</label>;
 
   return (
     <form action={action} className="space-y-6">
       {init.id && <input type="hidden" name="id" value={init.id} />}
+      <p className="flex flex-wrap items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm text-slate-700">Fields marked <OnFlyer /> are printed on the workshop e-flyer. After you save, open <b className="mx-1">Preview flyer</b> on the workshop page to see it.</p>
       {state?.error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{state.error}</p>}
 
       <section className="a-card p-6">
         <h2 className="mb-4 font-display text-base font-bold text-slate-900">1 · Workshop</h2>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="sm:col-span-2"><L hint={committee && init.id ? "(finalised title, set by the committee)" : init.id ? undefined : "(proposed title; the committee finalises it)"}>Workshop title</L><input name="title" required minLength={5} maxLength={100} defaultValue={init.title ?? ""} onInput={(e) => setTitleLen(e.currentTarget.value.length)} className="a-input" placeholder="e.g. Critical Care Day: Ventilation and Bedside Ultrasound" />
+          <div className="sm:col-span-2"><L hint={committee && init.id ? "(finalised title, set by the committee)" : init.id ? undefined : "(proposed title; the committee finalises it)"} flyer>Workshop title</L><input name="title" required minLength={5} maxLength={100} defaultValue={init.title ?? ""} onInput={(e) => setTitleLen(e.currentTarget.value.length)} className="a-input" placeholder="e.g. Critical Care Day: Ventilation and Bedside Ultrasound" />
             <p className={`mt-1 text-xs ${titleLen > 70 ? "text-amber-700" : "text-slate-400"}`}>{titleLen}/100 characters · best under 70 for the flyer{titleLen > 70 ? " (a longer title prints in a smaller font)" : ""}</p>
             {init.proposedTitle && init.proposedTitle !== init.title && <p className="mt-1 text-xs text-slate-500">Proposed title: “{init.proposedTitle}”</p>}</div>
-          <div><L>Organising person</L><input name="organiser" required defaultValue={init.organiser ?? ""} className="a-input" placeholder="Dr. Firstname Lastname, designation" /></div>
-          <div><L>Workshop mode</L><select name="mode" value={mode} onChange={(e) => setMode(e.target.value)} className="a-input">{MODES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
+          <div><L flyer>Organising person</L><input name="organiser" required defaultValue={init.organiser ?? ""} className="a-input" placeholder="Dr. Firstname Lastname, designation" /></div>
+          <div><L flyer>Workshop mode</L><select name="mode" value={mode} onChange={(e) => setMode(e.target.value)} className="a-input">{MODES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
           <div><L>Category</L>
             <select name="category" defaultValue={init.category ?? "A"} className="a-input"><option value="A">A · Multidisciplinary</option><option value="B">B · Departmental</option></select></div>
-          <div><L>Format</L><select name="format" defaultValue={init.format ?? "Hands-on"} className="a-input">{FORMATS.map((x) => <option key={x}>{x}</option>)}</select></div>
-          <div><L hint={fixedDepartment ? "(your department)" : undefined}>Owning department</L>
+          <div><L flyer>Format</L><select name="format" defaultValue={init.format ?? "Hands-on"} className="a-input">{FORMATS.map((x) => <option key={x}>{x}</option>)}</select></div>
+          <div><L hint={fixedDepartment ? "(your department; printed as the organizing department)" : "(printed as the organizing department)"} flyer>Owning department</L>
             {fixedDepartment ? <input value={fixedDepartment} readOnly className="a-input bg-slate-50" />
               : <select name="department" required defaultValue={init.department ?? ""} className="a-input"><option value="" disabled>Choose department…</option>{init.department && !(ownDepartments ?? departments).includes(init.department) && <option>{init.department}</option>}{(ownDepartments ?? departments).map((d) => <option key={d}>{d}</option>)}</select>}</div>
           <div><L hint="(multidisciplinary; optional)">Contributing departments</L>
@@ -149,10 +183,11 @@ export function WorkshopForm({ venues, weeks, window, fixedDepartment, departmen
               </div>
             </details></div>
           <div className="sm:col-span-2"><L>Workshop description</L><textarea name="description" rows={3} maxLength={1200} defaultValue={init.description ?? ""} className="a-input" placeholder="What participants will practise and take away (max 1,200 characters)." /></div>
-          <div className="sm:col-span-2"><L hint="(optional, max 140 characters)">Flyer summary</L><textarea name="flyerSummary" rows={2} maxLength={140} defaultValue={init.flyerSummary ?? ""} onInput={(e) => setSumLen(e.currentTarget.value.length)} className="a-input" placeholder="One or two lines for the flyer, e.g. Hands-on ventilator modes, lung and cardiac ultrasound, and haemodynamic monitoring." />
-            <p className="mt-1 text-xs text-slate-400">{sumLen}/140 · printed on the flyer. If left empty, the flyer uses the first sentence of the description.</p></div>
-          <div className="sm:col-span-2"><L hint="(one per line; shown as Workshop Highlights on the e-flyer)">Educational objectives</L><textarea name="objectives" rows={3} maxLength={1500} required defaultValue={init.objectives ?? ""} className="a-input" placeholder={"By the end of the workshop participants will be able to…\n1. …\n2. …"} /></div>
-          <div className="sm:col-span-2"><L hint="(separate with commas; shown as Who Should Attend? on the e-flyer)">Target audience</L><input name="targetAudience" required maxLength={300} defaultValue={init.targetAudience ?? ""} className="a-input" placeholder="e.g. Trainees, Consultants, Histotechnologists" /></div>
+          <div className="sm:col-span-2"><L hint="(optional, max 140 characters; not printed on the current flyer design)">Flyer summary</L><textarea name="flyerSummary" rows={2} maxLength={140} defaultValue={init.flyerSummary ?? ""} onInput={(e) => setSumLen(e.currentTarget.value.length)} className="a-input" placeholder="One or two lines for the flyer, e.g. Hands-on ventilator modes, lung and cardiac ultrasound, and haemodynamic monitoring." />
+            <p className="mt-1 text-xs text-slate-400">{sumLen}/140 · kept with the request; the current flyer design does not print a summary.</p></div>
+          <div className="sm:col-span-2"><L hint="(one per line; printed as Workshop Highlights unless you add flyer highlights below)" flyer>Educational objectives</L><textarea name="objectives" rows={3} maxLength={1500} required defaultValue={init.objectives ?? ""} className="a-input" placeholder={"By the end of the workshop participants will be able to…\n1. …\n2. …"} /></div>
+          <div className="sm:col-span-2"><L hint="(separate with commas; printed as Who Should Attend unless you add a flyer version below)" flyer>Target audience</L><input name="targetAudience" required maxLength={300} defaultValue={init.targetAudience ?? ""} className="a-input" placeholder="e.g. Trainees, Consultants, Histotechnologists" /></div>
+          <FlyerShort init={init} />
           <div className="sm:col-span-2"><L hint="(time, topic, facilitator; one line each)">Preliminary programme</L><textarea name="prelimProgramme" rows={4} maxLength={3000} defaultValue={init.prelimProgramme ?? ""} className="a-input font-mono text-xs" placeholder={"09:00 Registration and pre-test\n09:30 Airway assessment, Dr. A\n10:30 Hands-on stations"} /></div>
         </div>
       </section>
@@ -160,13 +195,13 @@ export function WorkshopForm({ venues, weeks, window, fixedDepartment, departmen
       <section className="a-card p-6">
         <h2 className="mb-4 font-display text-base font-bold text-slate-900">2 · Schedule and venue</h2>
         <div className="grid gap-4 sm:grid-cols-3">
-          <div><L>Proposed date</L><input type="date" name="date" required min={keepsDate ? undefined : minDate || undefined} max={window.to || undefined} value={date} onChange={(e) => setDate(e.target.value)} className={`a-input ${dateErr ? "border-rose-400" : ""}`} aria-invalid={!!dateErr} aria-describedby="date-help" />
+          <div><L flyer>Proposed date</L><input type="date" name="date" required min={keepsDate ? undefined : minDate || undefined} max={window.to || undefined} value={date} onChange={(e) => setDate(e.target.value)} className={`a-input ${dateErr ? "border-rose-400" : ""}`} aria-invalid={!!dateErr} aria-describedby="date-help" />
             <p id="date-help" className={`mt-1 text-xs ${dateErr ? "font-semibold text-rose-600" : "text-slate-500"}`}>{dateErr || (week ? <>Theme week {week} · {weeks[week - 1]?.label}</> : "Outside the theme weeks")}</p></div>
-          <div><L>Duration</L>
+          <div><L flyer>Duration</L>
             <select name="duration" value={dur} onChange={(e) => { const d = Number(e.target.value); setDur(d); if (d < 0) setStart("09:00"); else if (toMin(start) + d > 24 * 60) setStart(toHM(24 * 60 - d)); }} className="a-input">{durs.map((d) => <option key={d} value={d}>{durLabel(d)}</option>)}</select>
             <input type="hidden" name="days" value={days} />
             {days > 1 && date && !dateErr && <p className="mt-1 text-xs text-slate-500">{longDate(date)} to {longDate(lastDay)}</p>}</div>
-          <div><L hint="(24-hour)">Start and end</L>
+          <div><L hint="(24-hour)" flyer>Start and end</L>
             <div className="flex items-center gap-2">
               <select value={days > 1 ? "09:00" : start} disabled={days > 1} onChange={(e) => setStart(e.target.value)} className="a-input w-28 font-mono" aria-label="Start time">{startOpts.includes(start) ? null : <option>{start}</option>}{startOpts.map((x) => <option key={x}>{x}</option>)}</select>
               <span className="text-slate-400">to</span><span className="font-mono font-semibold text-slate-800" aria-live="polite">{end}</span>
@@ -178,7 +213,7 @@ export function WorkshopForm({ venues, weeks, window, fixedDepartment, departmen
         <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_280px]">
           <div className="space-y-4">
             {mode !== "ONSITE" && <div><L hint={online ? "(no room needed)" : "(in addition to the room)"}>Online link</L><input name="onlineLink" type="url" defaultValue={init.onlineLink ?? ""} className="a-input" placeholder="https://zoom.us/j/… (can be added later)" /></div>}
-            {!online && <><div><L>Venue</L>
+            {!online && <><div><L flyer>Venue</L>
               <select name="venueId" required value={venueId} onChange={(e) => { setVenueId(e.target.value); const nv = venues.find((x) => x.id === e.target.value); if (nv && cap > nv.capacity) setCap(nv.capacity); }} className="a-input">
                 <option value="">Choose a room…</option>
                 {venues.map((x) => <option key={x.id} value={x.id}>{x.name} — {x.building} (seats {x.capacity})</option>)}
@@ -205,8 +240,8 @@ export function WorkshopForm({ venues, weeks, window, fixedDepartment, departmen
             ) : <p className="rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-400">Choose a room to see its capacity, online facility and location.</p>}</>}
             {/* 27 Nov 2026 (LNH): CME hours no longer asked for */}
             <div className="grid gap-4 sm:grid-cols-3">
-              <div><L>Seat cap</L><input type="number" name="capacity" min={1} max={online ? undefined : v?.capacity} required value={cap} onChange={(e) => setCap(Number(e.target.value))} className="a-input" /></div>
-              <div><L>Fee (PKR)</L><input type="number" name="fee" min={0} step={100} defaultValue={init.fee ?? 2000} className="a-input" /></div>
+              <div><L flyer>Seat cap</L><input type="number" name="capacity" min={1} max={online ? undefined : v?.capacity} required value={cap} onChange={(e) => setCap(Number(e.target.value))} className="a-input" /></div>
+              <div><L flyer>Fee (PKR)</L><input type="number" name="fee" min={0} step={100} defaultValue={init.fee ?? 2000} className="a-input" /></div>
               
             </div>
           </div>
@@ -220,8 +255,8 @@ export function WorkshopForm({ venues, weeks, window, fixedDepartment, departmen
       <section className="a-card p-6">
         <h2 className="mb-4 font-display text-base font-bold text-slate-900">3 · Workshop Director and facilitators</h2>
         <div className="grid gap-4 sm:grid-cols-3">
-          <div><L hint="(leads the workshop)">Workshop Director</L><input name="leadFaculty" required defaultValue={init.leadFaculty ?? ""} className="a-input" placeholder="Dr. Firstname Lastname" /></div>
-          <div><L>Degrees</L><input name="facultyDegrees" defaultValue={init.facultyDegrees ?? ""} className="a-input" placeholder="MBBS, FCPS" /></div>
+          <div><L hint="(leads the workshop)" flyer>Workshop Director</L><input name="leadFaculty" required defaultValue={init.leadFaculty ?? ""} className="a-input" placeholder="Dr. Firstname Lastname" /></div>
+          <div><L flyer>Degrees</L><input name="facultyDegrees" defaultValue={init.facultyDegrees ?? ""} className="a-input" placeholder="MBBS, FCPS" /></div>
           <div><L>Speaker contact no.</L><input name="facultyContact" inputMode="tel" pattern="(\+92|0)3\d{2}-?\d{7}" defaultValue={init.facultyContact ?? ""} className="a-input" placeholder="0300-1234567" /></div>
           <div className="sm:col-span-3"><L>Education and experience</L><textarea name="facultyProfile" rows={4} maxLength={2000} defaultValue={init.facultyProfile ?? ""} className="a-input" placeholder={"Qualifications, current post, years of experience, previous workshops taught."} /></div>
           <div className="sm:col-span-3"><Facilitators init={init} /></div>
