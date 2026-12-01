@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { desc, eq, or, and, isNull, sql } from "drizzle-orm";
-import { Award, CalendarDays, Download, LogOut, MapPin, QrCode, Ticket, Utensils, Wrench } from "lucide-react";
+import { Award, CalendarDays, Download, LogOut, MapPin, QrCode, Ticket, UserPen, Utensils, Wrench } from "lucide-react";
 import { db, schema as s } from "@/lib/db";
 import { currentAccount } from "@/lib/account";
 import { banquetTotal } from "@/lib/registration";
@@ -40,7 +40,10 @@ export default async function MyTickets() {
   return (
     <>
       <PageHero eyebrow="My Registration" title={<>Welcome, <span className="text-holo">{a.title} {a.lastName}</span></>} sub={a.email}>
-        <form action="/api/account/signout" method="POST" className="mt-6"><button className="btn-ghost btn-sm"><LogOut className="h-4 w-4" />Sign out</button></form>
+        <div className="mt-6 flex flex-wrap gap-2">
+          <Link href="/account/details" className="btn-ghost btn-sm"><UserPen className="h-4 w-4" />Edit my details</Link>
+          <form action="/api/account/signout" method="POST"><button className="btn-ghost btn-sm"><LogOut className="h-4 w-4" />Sign out</button></form>
+        </div>
       </PageHero>
       <div className="container-x max-w-5xl space-y-10">
         {/* Symposium Pass */}

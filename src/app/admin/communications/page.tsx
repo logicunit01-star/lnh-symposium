@@ -27,6 +27,7 @@ export default async function Comms({ searchParams }: { searchParams: { sent?: s
   return (
     <>
       <PageTitle title="Reminders & certificates" sub="Send news and reminders to participants, and issue e-certificates." />
+      {can(u, "notify.depts") && <p className="mb-4 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-slate-700">To email Heads of Department, coordinators or focal persons (for example to review their workshop or scientific data), use <a href="/admin/notify-departments" className="font-semibold text-lnh-blue underline">Email departments</a>.</p>}
       {searchParams.batch ? <BatchProgress batch={searchParams.batch} /> : searchParams.sent && <p className="mb-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Message queued to {searchParams.sent} participant(s).</p>}
       {searchParams.err && <p role="alert" className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{searchParams.err === "confirm" ? "Tick the confirmation to send the message." : searchParams.err === "early" ? "The symposium has not ended yet. Tick the confirmation to issue certificates early." : "Not done."}</p>}
       {searchParams.issued && <p className="mb-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{searchParams.issued} certificate(s) issued.</p>}

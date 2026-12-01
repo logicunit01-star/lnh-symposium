@@ -32,6 +32,7 @@ const ITEMS: { href: string; label: string; I: any; p: Perm | Perm[] }[] = [
   { href: "/admin/content", label: "Speakers & Committee", I: Mic2, p: "content" },
   { href: "/admin/messages", label: "Enquiries", I: Inbox, p: "messages" },
   { href: "/admin/communications", label: "Reminders & Certificates", I: Bell, p: "notifications" },
+  { href: "/admin/notify-departments", label: "Email Departments", I: Mail, p: "notify.depts" },
   { href: "/admin/settings", label: "Event Settings", I: Settings, p: "settings" },
   { href: "/admin/payments", label: "Payments (PayPro)", I: CreditCard, p: "payments" },
   { href: "/admin/email-settings", label: "Email settings", I: AtSign, p: "mail" },

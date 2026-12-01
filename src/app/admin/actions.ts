@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { readDetails, saveDetails } from "@/lib/reg-edit";
 import { redirect } from "next/navigation";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
@@ -58,6 +59,21 @@ export async function regResend(id: string) {
   await sendRegistrationNotice(id, r?.st === "PAID" || r?.st === "WAIVED" ? "paid" : "created");
   await staffLog(me, await regLabel(id), "Confirmation resent");
   revalidatePath(`/admin/registrations/${id}`);
+}
+/** 2 Dec 2026: staff edit the delegate's details (name, contact, CNIC, address, institution …); the fee never changes here. */
+export async function regEditDetails(id: string, f: FormData): Promise<{ error?: string; ok?: string }> {
+  const me = await requirePerm("registrations.edit");
+  const [r] = await db.select().from(s.registrations).where(eq(s.registrations.id, id));
+  if (!r) return { error: "Registration not found." };
+  const [cat] = await db.select({ designations: s.feeCategory.designations }).from(s.feeCategory).where(eq(s.feeCategory.id, r.categoryId));
+  const read = readDetails(f, { staff: true, designations: r.regType === "PARTICIPANT" ? cat?.designations ?? [] : [] });
+  if ("error" in read) return read;
+  const ids = f.get("applyAll") && r.accountId
+    ? (await db.select({ id: s.registrations.id }).from(s.registrations).where(eq(s.registrations.accountId, r.accountId))).map((x) => x.id) : [id];
+  if (!ids.includes(id)) ids.push(id);
+  const changed = await saveDetails(ids, read.data, `${me.name} (${me.email})`, { accountId: r.accountId });
+  revalidatePath(`/admin/registrations/${id}`);
+  return { ok: changed ? `Saved. ${changed}` : "No changes to save." };
 }
 export async function regNotes(id: string, f: FormData) {
   await requirePerm("registrations.edit");

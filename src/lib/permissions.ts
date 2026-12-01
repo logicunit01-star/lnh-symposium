@@ -20,11 +20,13 @@ export type Perm =
   // Scientific Committee's final word on an abstract (accept as oral / poster, reject), before the author is told (audit 16 Nov 2026)
   | "abstracts.final"
   // Download registration lists (CSV with ID card numbers) (audit 16 Nov 2026)
-  | "registrations.export";
+  | "registrations.export"
+  // Email department staff (HODs, coordinators, focal persons), e.g. to review their workshop or scientific data (2 Dec 2026)
+  | "notify.depts";
 
 const WP: Perm[] = ["workshops", "workshops.all", "workshops.submit", "workshops.edit", "workshops.review", "venues"];
 const SCI: Perm[] = ["programme", "programme.edit", "programme.approve", "invitations", "departments"];
-const ALL: Perm[] = [...SCI, "flyers", "catering", "dashboard", "registrations", "registrations.edit", "checkin", "sessions", "sessions.edit", "abstracts", "abstracts.review", "feedback", "content", "settings", "users", "messages", "notifications", "certificates", "emails", "volunteers", "attendance", ...WP];
+const ALL: Perm[] = [...SCI, "flyers", "catering", "dashboard", "registrations", "registrations.edit", "checkin", "sessions", "sessions.edit", "abstracts", "abstracts.review", "feedback", "content", "settings", "users", "messages", "notifications", "certificates", "emails", "volunteers", "attendance", "notify.depts", ...WP];
 
 /**
  * Note (SC feedback, 29 Oct 2026): abstract accept / reject / return decisions are made only in the HOD (department) portal.
@@ -39,7 +41,7 @@ export const ROLE_PERMS: Record<string, Perm[]> = {
   // audit 16 Nov 2026: workshop approval stays with the WP Committee Co-Chairs
   SECRETARIAT: [...ALL.filter((p) => p !== "users" && p !== "settings" && p !== "programme.approve" && p !== "workshops.review" && !p.startsWith("dept.")), "registrations.export"],
   // Co-Chairs: change and approve
-  WP_CHAIR: ["dashboard", "sessions", "checkin", "feedback", "attendance", ...WP],
+  WP_CHAIR: ["dashboard", "sessions", "checkin", "feedback", "attendance", "notify.depts", ...WP],
   // Committee members: read and change (mark under review, edit unlocked requests), cannot approve/reject
   WP_MEMBER: ["sessions", "feedback", "workshops", "workshops.all", "workshops.edit"],
   // Department staff only (Heads, focal persons, coordinators): no global access; everything comes from their department roles below
@@ -47,7 +49,7 @@ export const ROLE_PERMS: Record<string, Perm[]> = {
   // Scientific Committee: edits and finalises the scientific agenda (also after the deadline)
   SCIENTIFIC_COMMITTEE: ["dashboard", "sessions", "abstracts", "abstracts.review", "feedback", "programme", "programme.edit", "invitations"],
   // Scientific Committee Chair: approves sessions, releases the programme, the only role that may change an HOD-approved session flyer
-  SC_CHAIR: ["dashboard", "sessions", "abstracts", "abstracts.review", "feedback", "programme", "programme.edit", "programme.approve", "invitations", "departments", "venues", "emails", "abstracts.final"],
+  SC_CHAIR: ["dashboard", "sessions", "abstracts", "abstracts.review", "feedback", "programme", "programme.edit", "programme.approve", "invitations", "departments", "venues", "emails", "abstracts.final", "notify.depts"],
   // Marketing department designated users: review workshop flyers only
   MARKETING: ["flyers"],
   // Food department: read-only headcounts for catering
@@ -97,7 +99,7 @@ export const PERM_LABEL: Record<Perm, string> = {
   dashboard: "Overview dashboard", registrations: "View registrations", "registrations.edit": "Edit registrations, onsite desk", checkin: "Check-in",
   sessions: "View sessions", "sessions.edit": "Edit sessions", abstracts: "View abstracts", "abstracts.review": "Reassign abstracts, decision emails",
   feedback: "Feedback results", content: "Website content", settings: "Event settings", users: "Users & roles", messages: "Contact messages",
-  notifications: "Reminders & certificates", certificates: "Issue certificates", workshops: "Workshop requests (view)", "workshops.all": "All departments' workshops",
+  notifications: "Reminders & certificates", "notify.depts": "Email department staff (HODs)", certificates: "Issue certificates", workshops: "Workshop requests (view)", "workshops.all": "All departments' workshops",
   "workshops.submit": "Submit workshop requests", "workshops.edit": "Edit workshop requests", "workshops.review": "Approve / reject workshops", venues: "Venues",
   "dept.abstracts": "Department: abstract review", "dept.sessions": "Department: session agenda", "dept.guests": "Department: guest approvals", "dept.flyers": "Department: session flyers",
   programme: "Scientific programme (view)", "programme.edit": "Edit programme", "programme.approve": "Approve and release programme", invitations: "Invitations",
