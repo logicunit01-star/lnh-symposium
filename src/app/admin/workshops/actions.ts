@@ -8,6 +8,7 @@ import { requirePerm, staffScope } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { getEvent } from "@/lib/event";
 import { flyerInput, workshopFlyerCheck } from "@/lib/flyer-workshop";
+import { FLYER_LIMITS, audienceProblem } from "@/lib/flyer-limits";
 import { themeWeekOf } from "@/lib/demo-content";
 import { sendEmail, emailLayout } from "@/lib/notify";
 import { appUrl, fmtDate, ymdPk } from "@/lib/utils";
@@ -110,8 +111,18 @@ export async function submitWorkshop(_: FormResult, f: FormData): Promise<FormRe
   const fac = facNames.map((name, i) => ({ name, affiliation: facAffs[i] || null })).filter((x) => x.name || x.affiliation);
   if (fac.some((x) => !x.name)) return { error: "Enter the facilitator's name for each affiliation, or clear the affiliation." };
   if (fac.length > 8) return { error: "At most 8 facilitators (the e-flyer has room for 8)." };
-  const longAff = fac.find((x) => x.affiliation && x.affiliation.split(" ").filter(Boolean).length > 70);
-  if (longAff) return { error: `The affiliation of ${longAff.name} is longer than 70 words. Please shorten it.` };
+  // 4 Dec 2026: limits that guarantee the flyer fits on one A4 page (lib/flyer-limits.ts)
+  const L = FLYER_LIMITS;
+  const longName = fac.find((x) => x.name.length > L.facName);
+  if (longName) return { error: `Facilitator name “${longName.name}” is ${longName.name.length} characters; the flyer allows ${L.facName}. Put the designation in the affiliation box.` };
+  const longAff = fac.find((x) => x.affiliation && x.affiliation.length > L.facAffiliation);
+  if (longAff) return { error: `The affiliation of ${longAff.name} is ${longAff.affiliation!.length} characters; the flyer allows ${L.facAffiliation} (designation and institution, e.g. “Professor of Pathology, Ohio State University”).` };
+  const aud = audienceProblem(targetAudience);
+  if (aud) return { error: `Target audience: ${aud}.` };
+  if (organiser.length > L.organiser) return { error: `Organizing person: at most ${L.organiser} characters (now ${organiser.length}).` };
+  const lead = str(f, "leadFaculty") ?? "", deg = str(f, "facultyDegrees") ?? "";
+  if (lead.length > L.director) return { error: `Workshop Director: at most ${L.director} characters (now ${lead.length}).` };
+  if (deg.length > L.degrees) return { error: `Degrees: at most ${L.degrees} characters (now ${deg.length}).` };
   const facilitatorNames = fac.map((x) => x.name.slice(0, 120)), facilitatorAffiliations = fac.map((x) => x.affiliation);
   if (contact && !PHONE.test(contact.replace(/\s/g, ""))) return { error: "Speaker contact number must look like 0300-1234567." };
 

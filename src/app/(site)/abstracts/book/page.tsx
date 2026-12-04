@@ -7,6 +7,7 @@ import { can } from "@/lib/permissions";
 import { PageHero } from "@/components/ui/PageHero";
 import { Alert } from "@/components/ui/Field";
 import { SECTIONS } from "@/lib/scientific";
+import { fmtDate } from "@/lib/utils";
 import { slotOf } from "@/lib/programme";
 import { slotLabel } from "@/lib/scientific";
 
@@ -17,7 +18,7 @@ export default async function AbstractBook({ searchParams }: { searchParams: { q
   const ev = await getEvent();
   const staff = await currentUser();
   const preview = !!searchParams.preview && can(staff, "abstracts");
-  const open = !!ev.programmeReleasedAt || preview;
+  const open = !!ev.abstractBookReleasedAt || preview; // own Publish button (LNH, 4 Dec 2026)
   const q = (searchParams.q ?? "").trim();
   const rows = open ? await db.query.abstracts.findMany({
     where: and(eq(s.abstracts.status, "ACCEPTED"), searchParams.dept ? eq(s.abstracts.specialty, searchParams.dept) : undefined,
@@ -29,9 +30,9 @@ export default async function AbstractBook({ searchParams }: { searchParams: { q
     <>
       <PageHero eyebrow={ev.name} title={<>e-Abstract <span className="text-grad">book</span></>} sub={`${ev.mainTheme}. Accepted oral and poster abstracts, searchable by ID, title, author or keyword.`} />
       <div className="container-x">
-        {!open ? <Alert kind="info">The e-abstract book will be published when the scientific programme is released.</Alert> : (
+        {!open ? <Alert kind="info">{ev.abstractBookLaunchAt ? `The e-abstract book will be published on ${fmtDate(ev.abstractBookLaunchAt, { day: "numeric", month: "long", year: "numeric" })}.` : "The e-abstract book will be published closer to the symposium."}</Alert> : (
           <>
-            {preview && !ev.programmeReleasedAt && <Alert kind="info" className="mb-6">Preview for the Scientific Committee; not yet public.</Alert>}
+            {preview && !ev.abstractBookReleasedAt && <Alert kind="info" className="mb-6">Preview for the Scientific Committee; not yet public.</Alert>}
             <form className="hud mb-8 flex flex-wrap gap-3 p-4 print:hidden">
               <div className="relative min-w-[240px] flex-1"><Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" /><input name="q" defaultValue={q} placeholder="Search ID, title, author or keyword" className="input pl-11" /></div>
               {preview && <input type="hidden" name="preview" value="1" />}

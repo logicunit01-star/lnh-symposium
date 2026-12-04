@@ -10,7 +10,7 @@ import { PageTitle } from "@/components/admin/ui";
 import { WpStatus } from "@/components/admin/wp";
 import { SESSION_FORMATS, slotLabel } from "@/lib/scientific";
 import { cn, fmtDateTime } from "@/lib/utils";
-import { releaseProgramme } from "./actions";
+import { releaseAbstractBook, releaseProgramme, saveAbstractBookLaunch } from "./actions";
 
 export const metadata = { title: "Scientific programme" };
 const SC_BUILDINGS = ["Convention Center", "College of Nursing", "BSMT", "LNMC", "Radiology"];
@@ -71,6 +71,21 @@ export default async function Programme({ searchParams }: { searchParams: { day?
         <div className="a-card p-4"><p className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-slate-500"><Lock className="h-3.5 w-3.5" />Agenda lock</p><p className="font-display text-lg font-bold">{locked ? "Locked" : "Open"}</p><p className="text-xs text-slate-500">{ev.sciLockAt ? fmtDateTime(ev.sciLockAt) : "not set"}</p></div>
         <div className="a-card p-4"><p className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-slate-500"><Users className="h-3.5 w-3.5" />Visibility</p><p className="font-display text-lg font-bold">{ev.programmeReleasedAt ? "Released" : "Provisional"}</p><p className="text-xs text-slate-500">{ev.programmeReleasedAt ? `since ${fmtDateTime(ev.programmeReleasedAt)}` : "Scientific Committee only"}</p></div>
       </div>
+
+      {can(u, "programme.approve") && (
+        <div id="ebook" className="a-card mb-4 flex flex-wrap items-end gap-4 p-4">
+          <div className="min-w-[220px] flex-1">
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">e-Abstract book</p>
+            <p className="font-display text-lg font-bold">{ev.abstractBookReleasedAt ? "Published" : "Not published"}</p>
+            <p className="text-xs text-slate-500">{ev.abstractBookReleasedAt ? `since ${fmtDateTime(ev.abstractBookReleasedAt)}` : ev.abstractBookLaunchAt ? `Launch date shown on the book page: ${fmtDateTime(ev.abstractBookLaunchAt)}` : "Separate from the programme release. Set the launch date, then publish on the day."} · <Link href="/abstracts/book?preview=1" className="underline">Preview</Link></p>
+          </div>
+          <form action={saveAbstractBookLaunch} className="flex items-end gap-2">
+            <div><label className="a-label" htmlFor="eb-launch">Launch date</label><input id="eb-launch" type="date" name="launch" defaultValue={ev.abstractBookLaunchAt ? new Date(ev.abstractBookLaunchAt.getTime() + 5 * 36e5).toISOString().slice(0, 10) : ""} className="a-input" /></div>
+            <button className="a-btn-ghost">Save date</button>
+          </form>
+          <form action={releaseAbstractBook.bind(null, !ev.abstractBookReleasedAt)}><button className={ev.abstractBookReleasedAt ? "a-btn-ghost" : "a-btn-red"}>{ev.abstractBookReleasedAt ? "Withdraw e-book" : "Publish e-abstract book"}</button></form>
+        </div>
+      )}
 
       {conflicts.length > 0 && (
         <div role="alert" className="mb-4 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">

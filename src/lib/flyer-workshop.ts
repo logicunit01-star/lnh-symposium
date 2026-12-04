@@ -31,6 +31,9 @@ export type WorkshopFlyer = {
   objectives?: string | null; targetAudience?: string | null;
   flyerSummary?: string | null; // 2 Dec 2026: required on Form A, printed under the title (the educational objectives are no longer printed)
   facilitators: { name: string; affiliation?: string | null }[];
+  // 4 Dec 2026: the scientific session flyer uses the same design (LNH answers): "SCIENTIFIC SESSION" + symposium day, facts
+  // day / time / venue only, no summary, session leads and speakers with names and designations, QR to the session in the agenda
+  session?: { day: string | null; slotted: boolean; leads: { name: string; role: string; detail?: string | null }[]; speakers: { name: string; role: string; detail?: string | null }[]; qrUrl: string };
 };
 type Ev = { name: string; mainTheme: string; contactEmail: string; contactPhone: string; eventDays?: string[] };
 
@@ -89,6 +92,23 @@ export function splitPerson(name: string, affiliation?: string | null) {
   return { name: n.replace(/[,;:.\-–—]+$/, "").trim(), affiliation: a };
 }
 /** Target audience → bullets (comma-separated in one line, LNH 30 Nov 2026; new lines and semicolons also split) */
+/**
+ * 4 Dec 2026: the role printed on a facilitator card comes from what the department typed with the affiliation, and the marker is
+ * taken out of the affiliation: "(Lead)" / "Lead Facilitator" → LEAD FACILITATOR, "(Co-Lead)" / "Co lead" → CO-LEAD FACILITATOR,
+ * "(Guest Speaker)" → GUEST SPEAKER, "Speaker & Moderator" → SPEAKER & MODERATOR; otherwise FACILITATOR.
+ */
+export function facultyRole(aff?: string | null): { role: string; detail: string } {
+  let a = clean(aff), role = "FACILITATOR";
+  const take = (re: RegExp, r: string) => { if (role === "FACILITATOR" && re.test(a)) { role = r; a = a.replace(re, " "); } };
+  take(/^\s*co[-\s]?lead\s+facilitator\s*$/i, "CO-LEAD FACILITATOR");
+  take(/^\s*lead\s+facilitator\s*$/i, "LEAD FACILITATOR");
+  take(/[(\[]\s*co[-\s]?lead(?:\s+facilitator)?\s*[)\]]|[,;-]\s*co[-\s]?lead(?:\s+facilitator)?\s*$/i, "CO-LEAD FACILITATOR");
+  take(/[(\[]\s*lead(?:\s+facilitator)?\s*[)\]]|[,;-]\s*lead\s+facilitator\s*$/i, "LEAD FACILITATOR");
+  take(/[(\[]\s*guest\s+speaker\s*[)\]]/i, "GUEST SPEAKER");
+  take(/\bspeaker\s*(?:&|and)\s*moderator\b/i, "SPEAKER & MODERATOR");
+  take(/[(\[]\s*(?:invited\s+)?speaker\s*[)\]]/i, "SPEAKER");
+  return { role, detail: clean(a).replace(/^[,;:\-\s]+|[,;:\-\s]+$/g, "") };
+}
 export const audienceItems = (t?: string | null) => (t ?? "").split(/[,;\n]/).map((x) => clean(x.replace(/^\s*(?:[-*•·]|and\s)\s*/i, ""))).filter(Boolean);
 
 function wrapLines(text: string, font: PDFFont, size: number, max: number) {
@@ -213,26 +233,33 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
 
   // pills: PRE-SYMPOSIUM WORKSHOP + format · mode
   const modeLabel = { ONSITE: "On-site", ONLINE: "Online", HYBRID: "Hybrid" }[w.mode ?? "ONSITE"] ?? "On-site";
-  const pills: [string, "red" | "out"][] = [["PRE-SYMPOSIUM WORKSHOP", "red"], [[clean(w.format), modeLabel].filter(Boolean).join(" · ").toUpperCase(), "out"]];
+  const S = w.session;
+  const pills: [string, "red" | "out"][] = S ? [["SCIENTIFIC SESSION", "red"], [clean(S.day).toUpperCase(), "out"]]
+    : [["PRE-SYMPOSIUM WORKSHOP", "red"], [[clean(w.format), modeLabel].filter(Boolean).join(" · ").toUpperCase(), "out"]];
 
   // title: Poppins Bold 33, up to 3 lines (steps down to 26)
   let ts = 33, tl = wrapLines(w.title, pop, ts, leftW - 10);
   while (tl.length > 2 && ts > 26) { ts -= 1; tl = wrapLines(w.title, pop, ts, leftW - 10); }
-  const titleTop = cardTop + 30 + 38 + 22; // below the pills
+  const titleTop = cardTop + 30 + 38 + 18; // below the pills
   const titleBottom = titleTop + tl.length * ts * 1.12;
   // flyer summary under the title (2 Dec 2026: required on Form A; replaces the Workshop Highlights), its own line breaks kept
   // one typography for the card (2 Dec 2026): every label DM Sans Medium 17 blue, every value (facts, audience, organiser,
   // department and the summary) DM Sans Bold 22 navy on a 25.5 line
   const LZ = 17, LT = 2, VZ = 22, VL = 25.5;
-  const SZ = VZ, summary = (w.flyerSummary ?? "").split(/\r?\n/).map(clean).filter(Boolean).flatMap((t) => wrapLines(t, bold, SZ, leftW - 10));
+  const SZ = VZ, summary = (S ? "" : w.flyerSummary ?? "").split(/\r?\n/).map(clean).filter(Boolean).flatMap((t) => wrapLines(t, bold, SZ, leftW - 10));
   const summaryBottom = summary.length ? titleBottom + 16 + summary.length * VL : titleBottom;
-  const factsTop = summaryBottom + 22 + 1.5 + 20;
+  const factsTop = summaryBottom + 18 + 1.5 + 18;
 
   // facts: 3 columns x 2 rows
   const multi = (w.days ?? 1) > 1;
   const venue = w.mode === "ONLINE" ? "Online" : `${flyerVenue(w.venueName, w.building) || "To be announced"}`;
   type Fact = { icon: string; label: string; value: string | [string, boolean][]; sub?: string };
-  const facts: Fact[] = [
+  const tba = !!S && !S.slotted;
+  const facts: Fact[] = S ? [
+    { icon: "date", label: "DAY", value: tba ? "To be announced" : flyerDate(w.startsAt, w.endsAt, 1), sub: tba ? undefined : [clean(S.day), WEEKDAY(w.startsAt)].filter(Boolean).join(" · ") },
+    { icon: "time", label: "TIME", value: tba ? "To be announced" : `${fmtTime24(w.startsAt)} - ${fmtTime24(w.endsAt)}`, sub: tba ? undefined : "Pakistan time" },
+    { icon: "venue", label: "VENUE", value: flyerVenue(w.venueName, w.building) || "To be announced" },
+  ] : [
     { icon: "date", label: "DATE", value: flyerDate(w.startsAt, w.endsAt, w.days ?? 1), sub: multi ? `${w.days} full days` : WEEKDAY(w.startsAt) },
     { icon: "time", label: "TIME", value: `${fmtTime24(w.startsAt)} - ${fmtTime24(w.endsAt)}`, sub: multi ? "Each day, Pakistan time" : "Pakistan time" },
     { icon: "venue", label: "VENUE", value: venue, sub: w.mode === "HYBRID" ? "Also online" : w.mode === "ONLINE" ? "Link sent to participants" : undefined },
@@ -243,47 +270,65 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
   const colX = [inL, inL + 269, inL + 539], valW = 212;
   const factLines = facts.map((f) => (typeof f.value === "string" ? wrapLines(f.value, bold, 22, valW) : null));
   const factH = (i: number) => 22 + (factLines[i]?.length ?? 1) * VL + (facts[i].sub ? 21 : 0);
-  const row1 = Math.max(factH(0), factH(1), factH(2)), row2 = Math.max(factH(3), factH(4), factH(5));
-  const factsBottom = factsTop + row1 + 26 + row2;
+  const row1 = Math.max(factH(0), factH(1), factH(2)), row2 = facts.length > 3 ? Math.max(factH(3), factH(4), factH(5)) : -22;
+  const factsBottom = factsTop + row1 + 22 + row2;
   const qrTop = cardTop + 30 + 38 + 16, qrH = 284;
-  const rule2 = Math.max(factsBottom, qrTop + qrH + 17) + 24;
+  const rule2 = Math.max(factsBottom, qrTop + qrH + 17) + 20;
 
   // who should attend | organizing person / organizing department (2 Dec 2026: the educational objectives are not printed)
-  const whoItems = audienceItems(w.targetAudience);
+  const whoItems = S ? [] : audienceItems(w.targetAudience);
   const hlX = inL, hlW = 607, rX = inL + 643, rW = inR - (inL + 643);
-  const secTop = rule2 + 18;
+  const secTop = rule2 + 16;
 
   // faculty: director + up to 8 facilitators as cards, 3 per row (2 per row when the affiliations are long)
   const fac = w.facilitators.filter((f) => clean(f.name)).slice(0, 8);
-  const people = [
-    ...(w.leadFaculty ? [{ name: clean(w.leadFaculty), role: "WORKSHOP DIRECTOR", detail: clean(w.facultyDegrees) }] : []),
-    ...fac.map((f) => splitPerson(f.name, f.affiliation)).filter((f) => f.name).map((f) => ({ name: f.name, role: "FACILITATOR", detail: f.affiliation })),
-  ];
+  type Person = { name: string; role: string; detail: string };
+  const P1 = (x: { name: string; role: string; detail?: string | null }): Person => ({ name: clean(x.name), role: x.role.toUpperCase(), detail: clean(x.detail) });
+  // the faculty block(s): workshops one FACULTY block; sessions SESSION LEADS + SPEAKERS
+  const groups: { label: string; count?: string; people: Person[] }[] = S
+    ? [{ label: "SESSION LEADS", people: S.leads.filter((x) => clean(x.name)).map(P1) }, { label: "SPEAKERS", people: S.speakers.filter((x) => clean(x.name)).map(P1) }].filter((g) => g.people.length)
+    : [{ label: "FACULTY", people: [
+        ...(w.leadFaculty ? [{ name: clean(w.leadFaculty), role: "WORKSHOP DIRECTOR", detail: clean(w.facultyDegrees) }] : []),
+        ...fac.map((f) => splitPerson(f.name, f.affiliation)).filter((f) => f.name).map((f) => ({ name: f.name, ...facultyRole(f.affiliation) })),
+      ] }].map((g) => ({ ...g, count: `${g.people.length} TRAINER${g.people.length === 1 ? "" : "S"}` }));
+  const people = groups.flatMap((g) => g.people);
   const initials = (n: string) => { const p = n.replace(/^(?:(?:prof|dr|mr|ms|mrs|miss|assoc|asst|engr)(?:\.\s*|\s+))+/i, "").replace(/[^A-Za-z\s-]/g, " ").split(/\s+/).filter(Boolean); return ((p[0]?.[0] ?? "") + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase() || "•"; };
 
   // the layout at a given size step; everything is shown in full, and the card must end above the campus building
   const GAP = 12, maxBottom = HMAX - 80 - sh - GAP; // the whole building stays visible below the card (2 Dec 2026)
   const orgLines = (z: number) => [clean(w.organiser), clean(w.department)].filter(Boolean).map((v) => wrapLines(v, bold, z, rW));
-  type Plan = { hz: number; wz: number; dz: number; hi: string[][]; who: string[][]; org: string[][]; cols: number; detail: string[][]; names: string[][]; rows: number[]; facTop: number; bottom: number };
-  const plan = (hz: number, dz: number, wz: number): Plan => {
-    const cols = 3, hi: string[][] = [];
+  type Plan = { hz: number; wz: number; dz: number; hi: string[][]; who: string[][]; org: string[][]; cols: number; detail: string[][]; names: string[][]; rows: number[]; facTop: number; bottom: number; blocks: { top: number; rows: number[]; from: number }[]; compact: boolean };
+  // compact cards (sessions with many speakers): no initials circle, smaller names
+  const plan = (hz: number, dz: number, wz: number, cols = 3, compact = false): Plan => {
+    const hi: string[][] = [];
     const who = whoItems.map((t) => wrapLines(t, bold, VZ, hlW - 18)), org = orgLines(VZ);
-    const leftH = 30 + who.reduce((a, l) => a + l.length * VL, 0);
-    const rightH = org.reduce((a, l) => a + 22 + 42 + (l.length - 1) * VL + 16, 0) - 22;
-    const facTop = secTop + Math.max(leftH, rightH) + 16 + 1.5 + 18;
-    const cw = (inR - inL - (cols - 1) * 14) / cols, textW = cw - 32 - 46 - 14;
+    const leftH = who.length ? 30 + who.reduce((a, l) => a + l.length * VL, 0) : 0;
+    const rightH = S ? 0 : org.reduce((a, l) => a + 22 + 42 + (l.length - 1) * VL + 16, 0) - 22;
+    const facTop = S ? rule2 + 18 : secTop + Math.max(leftH, rightH) + 14 + 1.5 + 16;
+    const cw = (inR - inL - (cols - 1) * 14) / cols, textW = cw - 32 - (compact ? 0 : 46 + 14), NZ = compact ? 17 : 19, NL = compact ? 20 : 23;
     const detail = people.map((p) => (p.detail ? wrapLines(p.detail, reg, dz, textW) : []));
-    const names = people.map((p) => wrapLines(p.name, bold, 19, textW));
-    const rows: number[] = [];
-    for (let i = 0; i < people.length; i += cols) rows.push(Math.max(96, ...people.slice(i, i + cols).map((_, k) => 32 + names[i + k].length * 23 + 20 + detail[i + k].length * dz * 1.35)));
-    const bottom = facTop + 26 + 14 + rows.reduce((a, h) => a + h + 14, 0) - 14 + 26;
-    return { hz, wz, dz, hi, who, org, cols, detail, names, rows, facTop, bottom: people.length ? bottom : facTop };
+    const names = people.map((p) => wrapLines(p.name, bold, NZ, textW));
+    const rowH = (i: number, n: number) => Math.max(compact ? 70 : 96, ...Array.from({ length: Math.min(cols, n - (i - 0)) }, (_, k) => (compact ? 28 : 32) + names[i + k].length * NL + 20 + detail[i + k].length * dz * 1.35));
+    // each block: heading row (26 + 14), its card rows; blocks separated by a rule
+    const blocks: { top: number; rows: number[]; from: number }[] = [];
+    let top = facTop, from = 0;
+    for (const g of groups) {
+      const rows: number[] = [];
+      for (let i = 0; i < g.people.length; i += cols) rows.push(rowH(from + i, from + g.people.length));
+      blocks.push({ top, rows, from });
+      top += 26 + 14 + rows.reduce((a, h) => a + h + 14, 0) - 14 + 18 + 1.5 + 16;
+      from += g.people.length;
+    }
+    const bottom = top - (18 + 1.5 + 16) + 26;
+    return { hz, wz, dz, hi, who, org, cols, detail, names, rows: blocks.flatMap((b) => b.rows), facTop, bottom: people.length ? bottom : facTop, blocks, compact };
   };
   // step down the text size until it fits; nothing is cut
   const tries: [number, number, number][] = [[15, 15, 18.5], [15, 14.5, 18], [15, 14, 17.5], [15, 13.5, 17], [15, 13, 16.5], [15, 12.5, 16], [15, 12, 15.5], [15, 11.5, 15]];
   let P = plan(...tries[0]);
   for (const t of tries) { P = plan(...t); if (P.bottom <= maxBottom) break; }
-  const fitOk = P.bottom <= maxBottom, hasSummary = summary.length > 0;
+  // sessions with many speakers: 4 cards per row (4 Dec 2026)
+  if (S && P.bottom > maxBottom) for (const c of [3, 4]) { for (const t of tries) { P = plan(...t, c, true); if (P.bottom <= maxBottom) break; } if (P.bottom <= maxBottom) break; }
+  const fitOk = P.bottom <= maxBottom, hasSummary = !!S || summary.length > 0;
   const fitRes: FlyerFit = { ok: fitOk && hasSummary, message: hasSummary ? "" : "The flyer summary is missing. It is required for the flyer: add it on Form A." };
   if (!fitOk) {
     const words = (t?: string | null) => clean(t).split(" ").filter(Boolean).length;
@@ -291,7 +336,8 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
     const parts: [string, number][] = [["flyer summary", words(w.flyerSummary)], ["target audience", words(w.targetAudience)],
       ["facilitator affiliations", people.slice(w.leadFaculty ? 1 : 0).reduce((a, p) => a + words(p.detail), 0)], ["Workshop Director degrees", words(w.facultyDegrees)], ["title", words(w.title)]];
     const big = parts.filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${k}: ${n} words`).join("; ");
-    fitRes.message = (hasSummary ? "" : "The flyer summary is missing (required). ") + `The text is too long for the A4 flyer by about ${lines} line${lines === 1 ? "" : "s"}. Ask the department to shorten it on Form A; the longest parts are ${big}.`;
+    fitRes.message = S ? `The text is too long for the A4 flyer by about ${lines} line${lines === 1 ? "" : "s"}. Shorten the designations of the session leads and speakers, or the title.`
+      : (hasSummary ? "" : "The flyer summary is missing (required). ") + `The text is too long for the A4 flyer by about ${lines} line${lines === 1 ? "" : "s"}. Ask the department to shorten it on Form A; the longest parts are ${big}.`;
   }
   const cardBottom = P.bottom;
 
@@ -321,10 +367,10 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
   }
   gradientText(tl, inL, titleTop + ts * 0.86, ts * 1.12, ts, pop); // same gradient as "9th LNH Symposium" (2 Dec 2026)
   summary.forEach((l, i) => text(l, inL, titleBottom + 16 + SZ * 0.9 + i * VL, SZ, bold, NAVY));
-  page.drawRectangle({ x: inL, y: Y(summaryBottom + 22 + 1.5), width: leftW + 7, height: 1.5, color: LINE });
+  page.drawRectangle({ x: inL, y: Y(summaryBottom + 18 + 1.5), width: leftW + 7, height: 1.5, color: LINE });
 
   facts.forEach((f, i) => {
-    const x = colX[i % 3], top = factsTop + (i < 3 ? 0 : row1 + 26);
+    const x = colX[i % 3], top = factsTop + (i < 3 ? 0 : row1 + 22);
     icon(f.icon, x, top);
     text(f.label, x + 54, top + 14, LZ, med, BLUE, LT);
     let vy = top + 22 + 20;
@@ -335,16 +381,16 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
 
   // QR card with the workshop ID
   rr(qrX, qrTop, 236, qrH, 24, { color: hex("#EEF5FB"), borderColor: hex("#CFE1EF"), borderWidth: 1.5 });
-  const qr = await doc.embedPng(await QRCode.toBuffer(`${appUrl()}/workshops/${w.slug}`, { margin: 0, width: 600, color: { dark: "#232667", light: "#FFFFFF" } }));
+  const qr = await doc.embedPng(await QRCode.toBuffer(S ? S.qrUrl : `${appUrl()}/workshops/${w.slug}`, { margin: 0, width: 600, color: { dark: "#232667", light: "#FFFFFF" } }));
   page.drawImage(qr, { x: qrX + 43, y: Y(qrTop + 20 + 150), width: 150, height: 150 });
-  centre("SCAN TO REGISTER", qrX + 118, qrTop + 197, 17.5, bold, NAVY, 0.3);
-  centre("Limited seats", qrX + 118, qrTop + 219, 15, reg, GREY);
-  if (w.workshopNo) centre(clean(w.workshopNo), qrX + 118, qrTop + 255, 25, bold, RED, 2.4);
+  centre(S ? "SEE IN THE AGENDA" : "SCAN TO REGISTER", qrX + 118, qrTop + 197, 17.5, bold, NAVY, 0.3);
+  centre(S ? "Scan for this session" : "Limited seats", qrX + 118, qrTop + 219, 15, reg, GREY);
+  if (!S && w.workshopNo) centre(clean(w.workshopNo), qrX + 118, qrTop + 255, 25, bold, RED, 2.4);
   rr(qrX + 26, qrTop + qrH + 12, 184, 5, 2.5, { color: CYAN });
 
   page.drawRectangle({ x: inL, y: Y(rule2 + 1.5), width: inR - inL, height: 1.5, color: LINE });
   // Who should attend (left), organizing person and organizing department (right)
-  text("WHO SHOULD ATTEND", hlX, secTop + 14, LZ, med, BLUE, LT);
+  if (!S) text("WHO SHOULD ATTEND", hlX, secTop + 14, LZ, med, BLUE, LT);
   let wy = secTop + 30 + VZ * 0.9;
   P.who.forEach((lines) => {
     page.drawRectangle({ x: hlX, y: Y(wy - 7), width: 8, height: 8, color: CYAN });
@@ -353,50 +399,54 @@ async function buildFlyer(w: WorkshopFlyer, ev: Ev, o: { notice?: string } = {})
   });
   let ry = secTop - 22;
   const oz = VZ, labels = [clean(w.organiser) && "ORGANIZING PERSON", clean(w.department) && "ORGANIZING DEPARTMENT"].filter(Boolean) as string[];
-  P.org.forEach((lines, i) => {
+  if (!S) P.org.forEach((lines, i) => {
     ry += 22; text(labels[i], rX, ry + 14, LZ, med, BLUE, LT);
     lines.forEach((l, k) => text(l, rX, ry + 42 + k * VL, oz, bold, NAVY));
     ry += 42 + (lines.length - 1) * VL + 16;
   });
 
-  // Faculty
-  if (people.length) {
-    const facTop = P.facTop;
-    page.drawRectangle({ x: inL, y: Y(facTop - 18), width: inR - inL, height: 1.5, color: LINE });
-    text("FACULTY", inL, facTop + 20, LZ, med, BLUE, LT);
-    const cnt = `${people.length} TRAINER${people.length === 1 ? "" : "S"}`, cntW = tw(cnt, bold, 15, 0.6) + 24, cx0 = inL + tw("FACULTY", med, LZ, LT) + 14;
-    rr(cx0, facTop, cntW, 28, 14, { color: hex("#EAF2F9") });
-    text(cnt, cx0 + 12, facTop + 19.5, 15, bold, NAVY, 0.6);
-    const cw = (inR - inL - (P.cols - 1) * 14) / P.cols, textW = cw - 32 - 46 - 14;
+  // Faculty (workshops) / Session leads + Speakers (sessions): cards, 3 per row
+  P.blocks.forEach((blk, gi) => {
+    const g = groups[gi], facTop = blk.top;
+    if (gi === 0 || true) page.drawRectangle({ x: inL, y: Y(facTop - 16), width: inR - inL, height: 1.5, color: LINE });
+    text(g.label, inL, facTop + 20, LZ, med, BLUE, LT);
+    if (g.count) {
+      const cntW = tw(g.count, bold, 15, 0.6) + 24, cx0 = inL + tw(g.label, med, LZ, LT) + 14;
+      rr(cx0, facTop, cntW, 28, 14, { color: hex("#EAF2F9") });
+      text(g.count, cx0 + 12, facTop + 19.5, 15, bold, NAVY, 0.6);
+    }
+    const cw = (inR - inL - (P.cols - 1) * 14) / P.cols, NZ = P.compact ? 17 : 19, NL = P.compact ? 20 : 23;
     let rowTop = facTop + 26 + 14;
-    for (let r = 0; r < P.rows.length; r++) {
+    for (let r = 0; r < blk.rows.length; r++) {
       for (let c = 0; c < P.cols; c++) {
-        const i = r * P.cols + c; if (i >= people.length) break;
-        const p = people[i], x = inL + c * (cw + 14);
-        rr(x, rowTop, cw, P.rows[r], 16, { color: hex("#EEF5FB"), borderColor: hex("#D6E6F2"), borderWidth: 1.5 });
-        page.drawCircle({ x: x + 16 + 23, y: Y(rowTop + 16 + 23), size: 22, color: WHITE, borderColor: CYAN, borderWidth: 2 });
-        const ini = initials(p.name); centre(ini, x + 39, rowTop + 16 + 29, 16, bold, NAVY);
-        const tx = x + 16 + 46 + 14;
+        const k = r * P.cols + c; if (k >= g.people.length) break;
+        const i = blk.from + k, p = people[i], x = inL + c * (cw + 14);
+        rr(x, rowTop, cw, blk.rows[r], 16, { color: hex("#EEF5FB"), borderColor: hex("#D6E6F2"), borderWidth: 1.5 });
+        if (!P.compact) {
+          page.drawCircle({ x: x + 16 + 23, y: Y(rowTop + 16 + 23), size: 22, color: WHITE, borderColor: CYAN, borderWidth: 2 });
+          const ini = initials(p.name); centre(ini, x + 39, rowTop + 16 + 29, 16, bold, NAVY);
+        }
+        const tx = x + 16 + (P.compact ? 0 : 46 + 14);
         const nl = P.names[i];
-        let ty = rowTop + 32;
-        nl.forEach((l, k) => text(l, tx, ty + k * 23, 19, bold));
-        ty += (nl.length - 1) * 23 + 21;
+        let ty = rowTop + (P.compact ? 28 : 32);
+        nl.forEach((l, j) => text(l, tx, ty + j * NL, NZ, bold));
+        ty += (nl.length - 1) * NL + 21;
         text(p.role, tx, ty, 13.5, bold, BLUE, 1.6);
         ty += 4;
         P.detail[i].forEach((l) => { ty += P.dz * 1.35; text(l, tx, ty, P.dz, reg, GREY); });
       }
-      rowTop += P.rows[r] + 14;
+      rowTop += blk.rows[r] + 14;
     }
-  }
+  });
 
   // footer (kept, LNH 30 Nov 2026): email | phone | website
-  const foot = [clean(ev.contactEmail), clean(ev.contactPhone), `${appUrl().replace(/^https?:\/\//, "")}/workshops`].filter(Boolean).join("   |   ");
+  const foot = [clean(ev.contactEmail), clean(ev.contactPhone), `${appUrl().replace(/^https?:\/\//, "")}/${S ? "agenda" : "workshops"}`].filter(Boolean).join("   |   ");
   centre(foot, W / 2, H - 28, fit(foot, med, 22, 13, W - 80), med);
 
   // a flyer that does not fit: staff preview only (Marketing cannot approve it), with the reason on top
   if (!fitRes.ok) {
     page.drawRectangle({ x: 0, y: H - 30, width: W, height: 30, color: RED });
-    centre("PREVIEW ONLY: DOES NOT FIT ON THE A4 FLYER, SHORTEN THE TEXT ON FORM A", W / 2, 21, 15, bold, WHITE, 1);
+    centre(S ? "PREVIEW ONLY: DOES NOT FIT ON THE A4 FLYER, SHORTEN THE DESIGNATIONS" : "PREVIEW ONLY: DOES NOT FIT ON THE A4 FLYER, SHORTEN THE TEXT ON FORM A", W / 2, 21, 15, bold, WHITE, 1);
   } else if (o.notice) { // e.g. a preview before the committee approves the workshop (2 Dec 2026)
     page.drawRectangle({ x: 0, y: H - 30, width: W, height: 30, color: NAVY });
     centre(clean(o.notice).toUpperCase(), W / 2, 21, fit(clean(o.notice).toUpperCase(), bold, 15, 10, W - 40, 1), bold, WHITE, 1);

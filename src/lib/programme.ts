@@ -12,8 +12,8 @@ const guest = person.extend({
 });
 const presenter = person.extend({ topic: z.string().trim().min(2, "Title required").max(300), timeSlot: z.string().trim().min(1, "Time slot required").max(40), abstractRef: z.string().trim().max(20).optional() });
 
-const loose = z.object({ name: z.string().trim().max(120).default(""), phone: z.string().trim().max(30).default(""), email: z.string().trim().toLowerCase().max(200).default("") });
-const blank = { name: "", phone: "", email: "" };
+const loose = z.object({ name: z.string().trim().max(120).default(""), designation: z.string().trim().max(60, "At most 60 characters (printed on the flyer)").default(""), phone: z.string().trim().max(30).default(""), email: z.string().trim().toLowerCase().max(200).default("") });
+const blank = { name: "", designation: "", phone: "", email: "" };
 
 /** Scientific Sessions' Program Details form (SC Agenda form, Oct 2026). Plenary and debate sessions (committee only) need
  *  keynote speaker(s), panelists and a moderator; chair and co-chair are optional for them. */
@@ -160,7 +160,7 @@ export async function proposalInit(id: string) {
   const ses = await db.query.sessions.findFirst({ where: eq(s.sessions.id, id), with: { people: true, abstracts: true, venue: true } });
   if (!ses) return null;
   const live = ses.people.filter((p) => p.inviteStatus !== "WITHDRAWN").sort((a, b) => a.order - b.order);
-  const one = (role: string) => { const p = live.find((x) => x.role === role); return p ? { name: p.name, phone: p.phone ?? "", email: p.email ?? "" } : undefined; };
+  const one = (role: string) => { const p = live.find((x) => x.role === role); return p ? { name: p.name, designation: p.designation ?? "", phone: p.phone ?? "", email: p.email ?? "" } : undefined; };
   const many = (...roles: string[]) => live.filter((x) => roles.includes(x.role)).map((p) => ({ name: p.name, phone: p.phone ?? "", email: p.email ?? "", designation: p.designation ?? "", affiliation: p.affiliation ?? "", topic: p.topic ?? "", timeSlot: p.timeSlot ?? "" }));
   const refOf = (aid: string | null) => ses.abstracts.find((a) => a.id === aid)?.refNo ?? "";
   return {

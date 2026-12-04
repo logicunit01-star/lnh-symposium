@@ -55,6 +55,8 @@ export const EVENT_DEFAULTS = {
   abstractP2Close: D("2026-12-27T23:59:59+05:00"),
   sciLockAt: D("2026-12-29T23:59:59+05:00"),
   programmeReleasedAt: null as Date | null,
+  abstractBookLaunchAt: null as Date | null,
+  abstractBookReleasedAt: null as Date | null,
   agendaTemplates: DEFAULT_AGENDA_TEMPLATES,
 };
 

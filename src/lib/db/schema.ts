@@ -80,6 +80,9 @@ export const event = pgTable("event", {
   abstractP2Close: timestamp("abstract_p2_close", { withTimezone: true }),
   sciLockAt: timestamp("sci_lock_at", { withTimezone: true }), // departments edit session agendas until this date
   programmeReleasedAt: timestamp("programme_released_at", { withTimezone: true }),
+  // 4 Dec 2026 (LNH): the e-abstract book has its own announced launch date and Publish button (template and settings decided later)
+  abstractBookLaunchAt: timestamp("abstract_book_launch_at", { withTimezone: true }),
+  abstractBookReleasedAt: timestamp("abstract_book_released_at", { withTimezone: true }),
   agendaTemplates: jsonb("agenda_templates").$type<Record<string, string>>().notNull().default({}),
   // SC feedback (29 Oct 2026): quality-check guidelines shown to HODs while reviewing
   qcGuidelines: text("qc_guidelines"),

@@ -127,7 +127,7 @@ async function saveCore(u: { sub: string; name: string; role: string }, isDept: 
   }
   const named = (p: { name: string }) => !!p.name;
   await savePeople(sid!, [
-    ...[{ role: "CHAIR", ...d.chair }, { role: "CO_CHAIR", ...d.coChair }, { role: "MODERATOR", ...d.moderator }].filter(named),
+    ...[{ role: "CHAIR", ...d.chair }, { role: "CO_CHAIR", ...d.coChair }, { role: "MODERATOR", ...d.moderator }].filter(named).map((p) => ({ ...p, designation: p.designation || null })),
     ...d.panelists.map((x) => ({ role: "PANELIST", ...x })), ...d.speakers.map((x) => ({ role: special ? "KEYNOTE" : "SPEAKER", ...x })),
     ...presenters.map(({ abstractRef, ...x }) => ({ role: "PRESENTER", ...x })),
   ]);
@@ -293,6 +293,23 @@ export async function attachAbstracts(sessionId: string, f: FormData) {
   }
   revalidatePath(`/admin/programme/${sessionId}`);
   redirect(`/admin/programme/${sessionId}${bad.length ? `?bad=${encodeURIComponent(bad.join(", "))}` : "?saved=1"}#abstracts`);
+}
+
+/** 4 Dec 2026 (LNH): e-abstract book launch date (shown on the book page until it is published) */
+export async function saveAbstractBookLaunch(f: FormData) {
+  await requirePerm("programme.approve");
+  const v = String(f.get("launch") ?? "").trim();
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(`${v}T09:00:00+05:00`) : null;
+  await db.update(s.event).set({ abstractBookLaunchAt: d }).where(eq(s.event.id, 1));
+  revalidatePath("/", "layout");
+  redirect("/admin/programme?book=date#ebook");
+}
+/** 4 Dec 2026 (LNH): publish or withdraw the e-abstract book, independently of the programme release */
+export async function releaseAbstractBook(on: boolean) {
+  await requirePerm("programme.approve");
+  await db.update(s.event).set({ abstractBookReleasedAt: on ? new Date() : null }).where(eq(s.event.id, 1));
+  revalidatePath("/", "layout");
+  redirect(`/admin/programme?book=${on ? 1 : 0}#ebook`);
 }
 
 /** Release the approved programme to departments and the public agenda. */

@@ -40,7 +40,7 @@ export default async function Abstracts() {
           {w === "OPEN" ? <span className="chip gap-2 border-emerald-400/40 py-2 text-emerald-300"><CalendarClock className="h-4 w-4" />Submission open</span>
             : ev.abstractOpen && w !== "CLOSED" && <span className="chip gap-2 py-2"><CalendarClock className="h-4 w-4" />Opens {fmtDate(ev.abstractOpen)}</span>}
           {ev.abstractDeadline && <span className="chip gap-2 border-lnh-red/40 py-2 text-lnh-rose"><CalendarClock className="h-4 w-4" />Deadline {fmtDate(ev.abstractDeadline)}</span>}
-          {ev.programmeReleasedAt && <Link href="/abstracts/book" className="chip gap-2 py-2 text-lnh-sky"><BookOpen className="h-4 w-4" />e-Abstract book</Link>}
+          {ev.abstractBookReleasedAt && <Link href="/abstracts/book" className="chip gap-2 py-2 text-lnh-sky"><BookOpen className="h-4 w-4" />e-Abstract book</Link>}
         </div>
       </PageHero>
       <div className="container-x grid gap-8 lg:grid-cols-12">

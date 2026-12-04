@@ -1,12 +1,12 @@
 "use client";
 import { useMemo, useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
-import { Plus, Trash2 } from "lucide-react";
+import { ImageIcon, Plus, Trash2 } from "lucide-react";
 import { saveProposal, type ProposalResult } from "@/app/admin/programme/actions";
 import { cn } from "@/lib/utils";
 
 type Slot = { key: string; day: string; start: string; end: string; optional?: boolean; special?: string };
-type P = { name: string; phone: string; email: string };
+type P = { name: string; designation?: string; phone: string; email: string };
 type G = P & { designation: string; affiliation: string; topic: string; timeSlot: string };
 type R = P & { topic: string; timeSlot: string; abstractRef?: string; coAuthors?: string; lookup?: string };
 export type ProposalInit = {
@@ -16,13 +16,24 @@ export type ProposalInit = {
 
 const FORMATS: [string, string][] = [["INVITED_PAPERS", "Invited speaker(s) + research paper"], ["PAPERS_ONLY", "Research papers only"], ["GUEST_ONLY", "Invited guest speakers only"], ["PANEL", "Panel discussion"], ["CASE_BASED", "Case-based session"], ["OTHER", "Other (please specify)"]];
 const SPECIAL: [string, string][] = [["PLENARY", "Plenary session (Day 1, 11:00–13:00)"], ["DEBATE", "Debate session (Day 2, 11:00–13:00)"]];
-const emptyP: P = { name: "", phone: "", email: "" };
+const emptyP: P = { name: "", designation: "", phone: "", email: "" };
 const emptyG: G = { ...emptyP, designation: "", affiliation: "", topic: "", timeSlot: "" };
 const emptyR: R = { ...emptyP, topic: "", timeSlot: "", abstractRef: "" };
 // Deterministic (no Intl) so server and browser render the same text
 const WD = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"], MO = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const dayLabel = (d: string) => { const x = new Date(`${d}T12:00:00Z`); return `${WD.at(x.getUTCDay())} ${x.getUTCDate()} ${MO.at(x.getUTCMonth())} ${x.getUTCFullYear()}`; };
 
+/** 4 Dec 2026 (LNH): preview the session flyer from what is typed (nothing is saved); opens in a new tab */
+function FlyerPreview() {
+  const open = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const form = e.currentTarget.form; if (!form) return;
+    const tmp = document.createElement("form");
+    tmp.method = "post"; tmp.action = "/api/sessions/flyer-preview"; tmp.target = "_blank"; tmp.style.display = "none";
+    new FormData(form).forEach((v, k) => { if (typeof v !== "string" || (k !== "data" && k !== "id")) return; const i = document.createElement("textarea"); i.name = k; i.value = v; tmp.appendChild(i); });
+    document.body.appendChild(tmp); tmp.submit(); tmp.remove();
+  };
+  return <button type="button" onClick={open} className="a-btn-ghost" title="See the flyer made from what you have typed; nothing is saved"><ImageIcon className="h-4 w-4" />Preview flyer</button>;
+}
 function Save() { const { pending } = useFormStatus(); return <button disabled={pending} className="a-btn-red">{pending ? "Saving…" : "Save programme details"}</button>; }
 
 export function SessionProposalForm({ slots, departments, fixedDept, templates, templateFiles = {}, acceptedOral, init = {}, readOnly }: {
@@ -51,8 +62,9 @@ export function SessionProposalForm({ slots, departments, fixedDept, templates, 
   const pre = d.prefill && !special;
 
   const PersonRow = ({ label, k, optional }: { label: string; k: "chair" | "coChair" | "moderator"; optional?: boolean }) => (
-    <div className="grid gap-3 sm:grid-cols-3">
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <div><label className="a-label">{label} {optional ? <span className="font-normal text-slate-400">(optional)</span> : "*"}</label><input disabled={dis} value={d[k].name} onChange={(e) => set({ [k]: { ...d[k], name: e.target.value } } as any)} className="a-input" />{err(`${k}.name`)}</div>
+      <div><label className="a-label">Designation <span className="font-normal text-slate-400">(on the flyer, max 60)</span></label><input disabled={dis} maxLength={60} placeholder="e.g. Professor of Cardiology" value={d[k].designation ?? ""} onChange={(e) => set({ [k]: { ...d[k], designation: e.target.value } } as any)} className="a-input" />{err(`${k}.designation`)}</div>
       <div><label className="a-label">WhatsApp / contact no. <span className="font-normal text-slate-400">(optional)</span></label><input disabled={dis} value={d[k].phone} onChange={(e) => set({ [k]: { ...d[k], phone: e.target.value } } as any)} className="a-input font-mono" />{err(`${k}.phone`)}</div>
       <div><label className="a-label">Email <span className="font-normal text-slate-400">(optional)</span></label><input disabled={dis} type="email" value={d[k].email} onChange={(e) => set({ [k]: { ...d[k], email: e.target.value } } as any)} className="a-input" />{err(`${k}.email`)}</div>
     </div>
@@ -180,7 +192,7 @@ export function SessionProposalForm({ slots, departments, fixedDept, templates, 
         )}
       </section>}
       </>}
-      {!dis && <div className="flex items-center gap-3"><Save /><p className="text-xs text-slate-500">{pre ? "Saved as a draft for the department to complete." : init.draft && fixedDept ? "Pre-filled by the secretariat. Complete the details and save to submit." : "You can edit until the agenda lock date set by the Scientific Committee."}</p></div>}
+      {!dis && <div className="flex flex-wrap items-center gap-3"><Save /><FlyerPreview /><p className="text-xs text-slate-500">{pre ? "Saved as a draft for the department to complete." : init.draft && fixedDept ? "Pre-filled by the secretariat. Complete the details and save to submit." : "You can edit until the agenda lock date set by the Scientific Committee."}</p></div>}
     </form>
   );
 }
