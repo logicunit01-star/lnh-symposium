@@ -56,7 +56,9 @@ export default async function Home() {
             </div>
             <div className="hero-in" style={{ animationDelay: "120ms" }}>
               {/* homepage changes 11.11.2026: "9th LNH Symposium" in the approved title style */}
-              <p className="text-lnh-title mt-8 font-display text-3xl font-bold tracking-tight sm:text-4xl">9<sup className="text-[0.55em]">th</sup> LNH Symposium</p>
+              {/* 4 Dec 2026: iPhone Safari did not paint the raised "th" (a <sup> inside a gradient background-clip:text line). Each part now
+                  carries its own gradient and nothing is nested inside a clipped element */}
+              <p className="mt-8 font-display text-3xl font-bold tracking-tight sm:text-4xl"><span className="text-lnh-title">9</span><span className="text-lnh-title ordinal">th</span><span className="text-lnh-title"> LNH Symposium</span></p>
               <h1 className="h-display mt-3 text-[12vw] leading-[0.9] text-white sm:text-[8.5vw] lg:text-[5.2rem] xl:text-[5.6rem]">
                 <span className="block">Shaping the</span>
                 <span className="text-holo block">new era</span>
@@ -229,7 +231,7 @@ export default async function Home() {
               {!ev.galleryThumbUrl && <div className="absolute inset-x-0 top-0 hidden h-1/3 bg-gradient-to-b from-[#07060d] to-transparent md:block" />}
               <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
               <Images className="relative h-8 w-8 text-white/80" />
-              <p className="relative mt-3 font-display text-2xl font-bold text-white">8<sup className="text-[0.55em]">th</sup> LNH Symposium gallery</p>
+              <p className="relative mt-3 font-display text-2xl font-bold text-white">8<span className="ordinal">th</span> LNH Symposium gallery</p>
               <p className="relative mt-1 flex items-center gap-1.5 text-sm text-white/90">View the photos <ArrowUpRight className="h-4 w-4" /></p>
             </a>
           </Reveal>

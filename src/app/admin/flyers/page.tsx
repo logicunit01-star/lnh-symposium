@@ -63,7 +63,7 @@ export default async function Flyers({ searchParams }: { searchParams: { w?: str
                     <p className="text-sm text-slate-500">{sel.department} · {sel.hall ?? "venue tbc"} · {fmtDate(sel.startsAt, { weekday: "short", day: "numeric", month: "short" })}</p>
                     {sel.flyerReviewedAt && <p className="mt-1 text-xs text-slate-500">Last review: {sel.flyerReviewedBy}, {fmtDateTime(sel.flyerReviewedAt)}{sel.flyerNote ? ` · “${sel.flyerNote}”` : ""}</p>}
                   </div>
-                  <a href={`/workshops/${sel.slug}/flyer`} target="_blank" className="a-btn-ghost"><ExternalLink className="h-4 w-4" />Open PDF</a>
+                  <div className="flex flex-wrap gap-2"><a href={`/workshops/${sel.slug}/flyer`} target="_blank" className="a-btn-ghost"><ExternalLink className="h-4 w-4" />Open PDF</a><a href={`/workshops/${sel.slug}/flyer?format=jpg`} className="a-btn-ghost">Download JPG</a></div>
                 </div>
                 {fit && !fit.ok && (
                   <p role="alert" className="mt-4 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-800">

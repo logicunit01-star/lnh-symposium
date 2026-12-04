@@ -5,12 +5,13 @@ import { workshopFlyerPdf } from "@/lib/flyer-workshop";
 import { sessionFlyerInput } from "@/lib/flyer-session";
 import { currentUser } from "@/lib/auth";
 import { can, deptsWith } from "@/lib/permissions";
+import { flyerResponse } from "@/lib/flyer-jpg";
 
 export const dynamic = "force-dynamic";
 
 /** Scientific session flyer (same design as the workshop flyer, LNH 4 Dec 2026). Public only after the committee's approval, the HOD's
  *  flyer approval and the programme release; before that the committee and the session's department see it marked as a preview. */
-export async function GET(_: Request, { params }: { params: { slug: string } }) {
+export async function GET(req: Request, { params }: { params: { slug: string } }) {
   const ses = await db.query.sessions.findFirst({ where: and(eq(s.sessions.slug, params.slug), eq(s.sessions.proposal, true)), with: { people: true, venue: true } });
   if (!ses || ses.status === "REJECTED") return new Response("Not found", { status: 404 });
   const ev = await getEvent();
@@ -24,5 +25,5 @@ export async function GET(_: Request, { params }: { params: { slug: string } }) 
   const notice = ses.status !== "APPROVED" ? "Preview · session not yet approved by the Scientific Committee · not for sharing"
     : ses.flyerStatus !== "APPROVED" ? "Preview · awaiting the HOD's flyer approval · not for sharing" : undefined;
   const pdf = await workshopFlyerPdf(sessionFlyerInput(ses, ses.people, ses.venue), ev, { notice });
-  return new Response(Buffer.from(pdf), { headers: { "content-type": "application/pdf", "content-disposition": `inline; filename="${params.slug}-flyer.pdf"`, "cache-control": "no-store" } });
+  return flyerResponse(req, pdf, params.slug, published ? {} : { "x-robots-tag": "noindex" }); // ?format=jpg: JPG (4 Dec 2026)
 }

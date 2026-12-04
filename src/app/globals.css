@@ -73,6 +73,8 @@ body { @apply bg-ink text-slate-100 font-sans antialiased overflow-x-clip; }
   .text-grad { @apply bg-gradient-to-r from-lnh-cyan to-lnh-blue bg-clip-text text-transparent; }
   /* "9th LNH Symposium" title: official linear gradient #00B8D7 → #0089BF */
   .text-lnh-title { background-image: linear-gradient(90deg, #00B8D7, #0089BF); @apply bg-clip-text text-transparent; }
+  /* raised ordinal ("9th"): an inline block aligned to the top instead of <sup> (iPhone Safari, 4 Dec 2026); not nested inside a gradient-clipped element */
+  .ordinal { display: inline-block; font-size: 0.55em; line-height: 1; vertical-align: top; margin: 0.12em 0 0 0.04em; }
   .text-grad-red { @apply bg-gradient-to-r from-lnh-rose via-lnh-red to-lnh-gold bg-clip-text text-transparent; }
 
   .btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-lnh-sky disabled:opacity-50 disabled:cursor-not-allowed; }

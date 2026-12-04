@@ -47,7 +47,7 @@ export default async function WorkshopDetail({ params, searchParams }: { params:
           {/* 23 Nov 2026 (LNH): workshop details as PDF for the Chair */}
           <a href={`/api/admin/workshops/pdf?id=${w.id}`} className="a-btn-ghost"><Download className="h-4 w-4" />Details PDF</a>
           <a href={`/api/admin/workshops/pdf?id=${w.id}&format=xlsx`} className="a-btn-ghost"><FileSpreadsheet className="h-4 w-4" />Details Excel</a>
-          {w.status === "APPROVED" ? <a href={`/workshops/${w.slug}/flyer`} className="a-btn-ghost"><Download className="h-4 w-4" />{w.flyerStatus === "APPROVED" ? "Flyer PDF" : "Flyer preview"}</a>
+          {w.status === "APPROVED" ? <><a href={`/workshops/${w.slug}/flyer`} className="a-btn-ghost"><Download className="h-4 w-4" />{w.flyerStatus === "APPROVED" ? "Flyer PDF" : "Flyer preview"}</a><a href={`/workshops/${w.slug}/flyer?format=jpg`} className="a-btn-ghost"><ImageIcon className="h-4 w-4" />Flyer JPG</a></>
             : w.status !== "REJECTED" && <a href={`/workshops/${w.slug}/flyer`} target="_blank" className="a-btn-ghost" title="How the flyer will look, from the details saved on Form A"><ImageIcon className="h-4 w-4" />Preview flyer</a>}
           {w.status === "APPROVED" && <Link href={`/workshops#${w.slug}`} target="_blank" className="a-btn-ghost"><ExternalLink className="h-4 w-4" />Catalogue</Link>}
           {can(u, "sessions") && <Link href={`/admin/sessions/${w.id}`} className="a-btn-primary"><Users className="h-4 w-4" />Participants</Link>}
