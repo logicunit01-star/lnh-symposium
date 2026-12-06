@@ -182,3 +182,49 @@ export async function workshopDetailPdf(r: WpRow, o: { eventName: string; depart
   footers(c);
   return c.doc.save();
 }
+
+/** 6 Dec 2026 (LNH): a department's scientific sessions, complete: one block per session with its facts and every person. */
+export type SessionReport = {
+  title: string; format: string; status: string; when: string; venue: string; expected: number | null; flyer: string; submitted: Date | null; note: string | null;
+  people: { role: string; name: string; designation: string; affiliation: string; topic: string; timeSlot: string; phone: string; email: string; ref: string; invite: string }[];
+};
+export async function sessionsReportPdf(rows: SessionReport[], o: { eventName: string; department: string }) {
+  const c = await start([842, 595], `${o.eventName}: scientific sessions`, `${o.department} · ${rows.length} session${rows.length === 1 ? "" : "s"}`);
+  const { M, W } = c, width = W - 2 * M;
+  const need = (h: number) => { if (c.y - h < 40) newPage(c); };
+  const cols: { h: string; w: number; get: (p: SessionReport["people"][number]) => string }[] = [
+    { h: "Role", w: 70, get: (p) => p.role }, { h: "Name", w: 120, get: (p) => p.name }, { h: "Designation / affiliation", w: 160, get: (p) => [p.designation, p.affiliation].filter(Boolean).join(", ") },
+    { h: "Topic / title", w: 190, get: (p) => [p.ref, p.topic].filter(Boolean).join(" · ") }, { h: "Time", w: 60, get: (p) => p.timeSlot },
+    { h: "Contact", w: 130, get: (p) => [p.phone, p.email].filter(Boolean).join("\n") }, { h: "Invitation", w: 48, get: (p) => p.invite },
+  ];
+  const scale = width / cols.reduce((a, x) => a + x.w, 0); cols.forEach((x) => (x.w *= scale));
+  rows.forEach((r, n) => {
+    need(90);
+    if (n) c.y -= 10;
+    for (const ln of wrap(r.title, c.bold, 12, width)) { c.page.drawText(ln, { x: M, y: c.y - 12, size: 12, font: c.bold, color: NAVY }); c.y -= 15; }
+    const facts = [`Format: ${r.format}`, `Status: ${r.status}`, `Day / time: ${r.when}`, `Venue: ${r.venue}`, `Expected participants: ${r.expected ?? "-"}`, `Flyer: ${r.flyer}`, r.submitted ? `Submitted: ${fmtDateTime(r.submitted)}` : ""].filter(Boolean).join("   ·   ");
+    for (const ln of wrap(facts, c.reg, 8.5, width)) { need(12); c.page.drawText(ln, { x: M, y: c.y - 9, size: 8.5, font: c.reg, color: GREY }); c.y -= 11.5; }
+    if (r.note) for (const ln of wrap(`Committee note: ${r.note}`, c.reg, 8.5, width)) { need(12); c.page.drawText(ln, { x: M, y: c.y - 9, size: 8.5, font: c.reg, color: RED }); c.y -= 11.5; }
+    c.y -= 4;
+    const head = () => {
+      c.page.drawRectangle({ x: M, y: c.y - 15, width, height: 16, color: NAVY });
+      let x = M; for (const col of cols) { c.page.drawText(col.h, { x: x + 4, y: c.y - 10.5, size: 7.5, font: c.bold, color: rgb(1, 1, 1) }); x += col.w; }
+      c.y -= 18;
+    };
+    need(40); head();
+    if (!r.people.length) { c.page.drawText("No people entered yet.", { x: M + 4, y: c.y - 9, size: 8, font: c.reg, color: GREY }); c.y -= 14; }
+    r.people.forEach((p, i) => {
+      const cells = cols.map((col) => wrap(col.get(p) || "-", col === cols[1] ? c.bold : c.reg, 7.5, col.w - 8));
+      const h = Math.max(...cells.map((x) => x.length)) * 9.5 + 6;
+      if (c.y - h < 34) { newPage(c); head(); }
+      if (i % 2) c.page.drawRectangle({ x: M, y: c.y - h + 2, width, height: h, color: SHADE });
+      let x = M;
+      cells.forEach((lines, k) => { lines.forEach((ln, j) => c.page.drawText(ln, { x: x + 4, y: c.y - 8.5 - j * 9.5, size: 7.5, font: k === 1 ? c.bold : c.reg, color: INK })); x += cols[k].w; });
+      c.y -= h;
+    });
+    c.page.drawLine({ start: { x: M, y: c.y + 1 }, end: { x: W - M, y: c.y + 1 }, thickness: 0.6, color: LINE });
+  });
+  if (!rows.length) c.page.drawText("No scientific sessions for this department yet.", { x: M, y: c.y - 14, size: 10, font: c.reg, color: GREY });
+  footers(c);
+  return c.doc.save();
+}

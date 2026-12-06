@@ -35,7 +35,7 @@ export default async function DeptAbstracts({ searchParams }: { searchParams: { 
 
   return (
     <>
-      <PageTitle title={`Abstract review · ${deptName}`} sub={`Phase 1: ${ev.abstractP1Open ? fmtDateTime(ev.abstractP1Open) : "—"} to ${ev.abstractP1Close ? fmtDateTime(ev.abstractP1Close) : "—"} · Phase 2 (reassigned abstracts): ${ev.abstractP2Open ? fmtDateTime(ev.abstractP2Open) : "—"} to ${ev.abstractP2Close ? fmtDateTime(ev.abstractP2Close) : "—"}`} />
+      <PageTitle title={`Abstract review · ${deptName}`} actions={<a href={`/api/admin/dept/abstracts?dept=${encodeURIComponent(deptName)}&format=xlsx`} className="a-btn-ghost">Export Excel</a>} sub={`Phase 1: ${ev.abstractP1Open ? fmtDateTime(ev.abstractP1Open) : "—"} to ${ev.abstractP1Close ? fmtDateTime(ev.abstractP1Close) : "—"} · Phase 2 (reassigned abstracts): ${ev.abstractP2Open ? fmtDateTime(ev.abstractP2Open) : "—"} to ${ev.abstractP2Close ? fmtDateTime(ev.abstractP2Close) : "—"}`} />
       <DeptSwitcher list={deptsWith(u.depts, "dept.abstracts")} current={deptName} back="/admin/dept/abstracts" />
       {msg && <p className="mb-4 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-800">{msg}</p>}
       {searchParams.saved && <p className="mb-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Saved {searchParams.saved}.</p>}

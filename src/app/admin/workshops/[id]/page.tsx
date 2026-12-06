@@ -50,6 +50,8 @@ export default async function WorkshopDetail({ params, searchParams }: { params:
           {w.status === "APPROVED" ? <><a href={`/workshops/${w.slug}/flyer`} className="a-btn-ghost"><Download className="h-4 w-4" />{w.flyerStatus === "APPROVED" ? "Flyer PDF" : "Flyer preview"}</a><a href={`/workshops/${w.slug}/flyer?format=jpg`} className="a-btn-ghost"><ImageIcon className="h-4 w-4" />Flyer JPG</a></>
             : w.status !== "REJECTED" && <a href={`/workshops/${w.slug}/flyer`} target="_blank" className="a-btn-ghost" title="How the flyer will look, from the details saved on Form A"><ImageIcon className="h-4 w-4" />Preview flyer</a>}
           {w.status === "APPROVED" && <Link href={`/workshops#${w.slug}`} target="_blank" className="a-btn-ghost"><ExternalLink className="h-4 w-4" />Catalogue</Link>}
+          {/* 6 Dec 2026 (LNH): department staff download their own workshop's participants */}
+          {w.status === "APPROVED" && <a href={`/api/admin/export/registrations?session=${w.id}&format=xlsx`} className="a-btn-ghost"><FileSpreadsheet className="h-4 w-4" />Participants Excel</a>}
           {can(u, "sessions") && <Link href={`/admin/sessions/${w.id}`} className="a-btn-primary"><Users className="h-4 w-4" />Participants</Link>}
         </>} />
 
