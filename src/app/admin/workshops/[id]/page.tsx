@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { AlertTriangle, Ban, Download, ExternalLink, FileSpreadsheet, Image as ImageIcon, Lock, Pencil, Users } from "lucide-react";
 import { db, schema as s } from "@/lib/db";
 import { requirePerm, staffScope } from "@/lib/auth";
@@ -26,6 +26,11 @@ export default async function WorkshopDetail({ params, searchParams }: { params:
     db.select().from(s.waitlist).where(eq(s.waitlist.sessionId, w.id)).orderBy(asc(s.waitlist.createdAt)),
     db.select().from(s.venues),
   ]);
+  // 6 Dec 2026 (LNH): once approved, the department (HOD) sees who registered for the workshop
+  const applicants = w.status === "APPROVED" ? await db.select({ r: s.registrations, i: s.registrationItems }).from(s.registrationItems)
+    .innerJoin(s.registrations, eq(s.registrations.id, s.registrationItems.registrationId))
+    .where(and(eq(s.registrationItems.sessionId, w.id), inArray(s.registrations.paymentStatus, ["PENDING", "PAID", "WAIVED"])))
+    .orderBy(asc(s.registrations.createdAt)) : [];
   const own = !sc.all && sc.departments.includes(w.department ?? "");
   const canEdit = (!w.locked || can(u, "workshops.review")) && (can(u, "workshops.edit") || (own && can(u, "workshops.submit")));
   const canReview = can(u, "workshops.review");
@@ -50,8 +55,7 @@ export default async function WorkshopDetail({ params, searchParams }: { params:
           {w.status === "APPROVED" ? <><a href={`/workshops/${w.slug}/flyer`} className="a-btn-ghost"><Download className="h-4 w-4" />{w.flyerStatus === "APPROVED" ? "Flyer PDF" : "Flyer preview"}</a><a href={`/workshops/${w.slug}/flyer?format=jpg`} className="a-btn-ghost"><ImageIcon className="h-4 w-4" />Flyer JPG</a></>
             : w.status !== "REJECTED" && <a href={`/workshops/${w.slug}/flyer`} target="_blank" className="a-btn-ghost" title="How the flyer will look, from the details saved on Form A"><ImageIcon className="h-4 w-4" />Preview flyer</a>}
           {w.status === "APPROVED" && <Link href={`/workshops#${w.slug}`} target="_blank" className="a-btn-ghost"><ExternalLink className="h-4 w-4" />Catalogue</Link>}
-          {/* 6 Dec 2026 (LNH): department staff download their own workshop's participants */}
-          {w.status === "APPROVED" && <a href={`/api/admin/export/registrations?session=${w.id}&format=xlsx`} className="a-btn-ghost"><FileSpreadsheet className="h-4 w-4" />Participants Excel</a>}
+          {w.status === "APPROVED" && <a href="#participants" className="a-btn-ghost"><Users className="h-4 w-4" />Participants ({row.booked})</a>}
           {can(u, "sessions") && <Link href={`/admin/sessions/${w.id}`} className="a-btn-primary"><Users className="h-4 w-4" />Participants</Link>}
         </>} />
 
@@ -124,6 +128,29 @@ export default async function WorkshopDetail({ params, searchParams }: { params:
                 <tbody>{w.equipment.map((e, i) => <tr key={i}><td>{e.item}</td><td>{e.qty}</td><td className="text-slate-500">{e.source}</td></tr>)}</tbody></table>
             ) : <p className="mt-2 text-sm text-slate-400">No equipment listed.</p>}
           </div>
+
+          {w.status === "APPROVED" && (
+            <div id="participants" className="a-card scroll-mt-6 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-display text-base font-bold">Registered participants ({applicants.length})</h2>
+                {applicants.length > 0 && <a href={`/api/admin/export/registrations?session=${w.id}&format=xlsx`} className="a-btn-ghost py-1.5 text-xs"><FileSpreadsheet className="h-4 w-4" />Excel</a>}</div>
+              {applicants.length ? (
+                <div className="mt-3 overflow-x-auto">
+                  <table className="a-table"><thead><tr><th>#</th><th>Participant</th><th>Designation / institution</th><th>Contact</th><th>Payment</th><th>Registered</th><th>Checked in</th></tr></thead>
+                    <tbody>{applicants.map(({ r, i }, n) => (
+                      <tr key={i.id}>
+                        <td className="text-slate-400">{n + 1}</td>
+                        <td><span className="font-medium text-slate-800">{[r.title, r.firstName, r.lastName].filter(Boolean).join(" ")}</span><span className="block font-mono text-[11px] text-slate-400">{i.ticketNo ?? r.regNo}</span></td>
+                        <td className="text-xs text-slate-600">{[r.designation, r.institution].filter(Boolean).join(" · ") || "—"}</td>
+                        <td className="text-xs text-slate-600"><span className="font-mono">{r.phone}</span><span className="block">{r.email}</span></td>
+                        <td><span className={cn("rounded-full px-2 py-0.5 text-[11px] font-bold", r.paymentStatus === "PAID" ? "bg-emerald-100 text-emerald-800" : r.paymentStatus === "WAIVED" ? "bg-sky-100 text-sky-800" : "bg-amber-100 text-amber-800")}>{r.paymentStatus === "PAID" ? "Paid" : r.paymentStatus === "WAIVED" ? "Waived" : "Pending"}</span></td>
+                        <td className="whitespace-nowrap text-xs text-slate-500">{fmtDateTime(r.createdAt)}</td>
+                        <td className="text-xs">{i.attendedAt ? fmtDateTime(i.attendedAt) : <span className="text-slate-400">—</span>}</td>
+                      </tr>
+                    ))}</tbody></table>
+                </div>
+              ) : <p className="mt-2 text-sm text-slate-400">Nobody has registered yet.</p>}
+            </div>
+          )}
 
           <div className="a-card p-5">
             <div className="flex items-center justify-between"><h2 className="font-display text-base font-bold">Waitlist ({waiting.length})</h2>

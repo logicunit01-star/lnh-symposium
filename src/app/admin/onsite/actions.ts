@@ -16,7 +16,8 @@ export async function onsiteRegister(_: DeskResult, f: FormData): Promise<DeskRe
   const g = (k: string) => String(f.get(k) ?? "").trim();
   const categoryId = Number(g("categoryId"));
   const [cat] = await db.select().from(s.feeCategory).where(eq(s.feeCategory.id, categoryId));
-  if (!cat) return { error: "Choose a category." };
+  if (!cat || !g("designation")) return { error: "Select the designation (fee tier) for this participant.", fields: { designation: "Required: select the designation" } };
+  if (!(cat.designations ?? []).includes(g("designation"))) return { error: "The designation does not match its fee tier. Select it again.", fields: { designation: "Select again" } };
   const employeeId = g("employeeId");
   if (f.get("lnhStaff") === "on" && !/^[A-Za-z0-9-]{3,20}$/.test(employeeId)) return { error: "Enter the LNH employee number shown on the staff card.", fields: { employeeId: "Required for LNH staff" } };
   const p = registrationInput.safeParse({

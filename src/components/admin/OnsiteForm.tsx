@@ -14,7 +14,8 @@ function Go() { const { pending } = useFormStatus(); return <button disabled={pe
 
 export function OnsiteForm({ cats, items, procPct, banquet }: { cats: Cat[]; items: Item[]; procPct: number; banquet: { fee: number; max: number } }) {
   const [state, action] = useFormState<DeskResult, FormData>(onsiteRegister, null);
-  const [designation, setDesignation] = useState("Hospital Staff");
+  // 6 Dec 2026 (LNH): no pre-selected designation; the desk must choose the designation (fee tier) for every participant
+  const [designation, setDesignation] = useState("");
   const catId = cats.find((c) => c.designations.includes(designation))?.id;
   const [staff, setStaff] = useState(true);
   const [banq, setBanq] = useState(0);
@@ -59,10 +60,10 @@ export function OnsiteForm({ cats, items, procPct, banquet }: { cats: Cat[]; ite
 
         <section className="a-card p-5">
           <div className="flex flex-wrap items-end gap-4">
-            <div className="min-w-[240px] flex-1"><label className="a-label">Designation (fee tier)</label>
+            <div className="min-w-[240px] flex-1"><label className="a-label">Designation (fee tier) <span className="text-rose-600">*</span></label>
               <input type="hidden" name="categoryId" value={catId ?? ""} />
-              <select name="designation" value={designation} onChange={(e) => setDesignation(e.target.value)} className="a-input">{cats.map((c) => <optgroup key={c.id} label={pkr(c.fee)}>{c.designations.map((d) => <option key={d}>{d}</option>)}</optgroup>)}</select>{err("designation")}</div>
-            <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" name="includePass" checked={pass} onChange={(e) => setPass(e.target.checked)} />Symposium pass {cat && `(${pkr(cat.fee)})`}</label>
+              <select name="designation" required value={designation} onChange={(e) => setDesignation(e.target.value)} className={cn("a-input", !designation && "text-slate-400")}><option value="" disabled>Select the designation…</option>{cats.map((c) => <optgroup key={c.id} label={pkr(c.fee)}>{c.designations.map((d) => <option key={d}>{d}</option>)}</optgroup>)}</select>{err("designation")}</div>
+            <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" name="includePass" checked={pass} onChange={(e) => setPass(e.target.checked)} />Symposium pass {cat ? `(${pkr(cat.fee)})` : "(fee after choosing the designation)"}</label>
             <div><label className="a-label">Extra banquet passes ({pkr(banquet.fee)} each; 1 included with the pass)</label><select name="banquetQty" disabled={!pass} value={pass ? banq : 0} onChange={(e) => setBanq(Number(e.target.value))} className="a-input w-28">{Array.from({ length: banquet.max + 1 }, (_, i) => i).map((n) => <option key={n} value={n}>{n === 0 ? "No" : n}</option>)}</select></div>
           </div>
           {groups.map(([k, label]) => {
