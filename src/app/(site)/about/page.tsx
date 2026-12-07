@@ -13,7 +13,7 @@ export default async function About() {
       {/* 20 Nov 2026 ("sym changes web 2027"): new eyebrow; the paragraph under the heading replaced by the theme line;
           the four cards on the right removed */}
       <PageHero eyebrow="About the 9th LNH Symposium" title={<>{ev.theme.split(":")[0]}<span className="text-grad block">{ev.theme.split(":")[1] ?? ""}</span></>}>
-        <p className="mt-6 max-w-3xl font-display text-2xl font-bold leading-snug text-white sm:text-3xl">Convergence of <span className="text-holo">AI, Robotics and Digitalization</span></p>
+        <p className="mt-6 max-w-3xl font-display text-2xl font-bold leading-snug text-white sm:text-3xl">Convergence of <span className="text-holo">AI, Robotics and Digitization</span></p>
       </PageHero>
       <section className="container-x">
         <Reveal className="prose-lnh max-w-3xl">
