@@ -5,7 +5,6 @@ import { AlertTriangle, Building2, CheckCircle2, Image as ImageIcon, MapPin, Mon
 import { submitWorkshop, type FormResult } from "@/app/admin/workshops/actions";
 import { CampusMap } from "@/components/CampusMap";
 import { cn } from "@/lib/utils";
-import { FLYER_LIMITS, audienceGroups, audienceProblem } from "@/lib/flyer-limits";
 
 type V = { id: string; name: string; building: string; floor: string | null; capacity: number; onlineFacility: string | null; equipment: string | null; mapX: number; mapY: number; directions: string | null };
 export type WorkshopInitial = {
@@ -37,18 +36,9 @@ export const OnFlyer = () => (
   <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-sky-700 ring-1 ring-sky-200" title="This field is printed on the workshop e-flyer">
     <ImageIcon className="h-3 w-3" aria-hidden />On flyer</span>
 );
-/** Facilitators (LNH 30 Nov 2026): up to 8, shown on the e-flyer. 4 Dec 2026: name up to 40 and affiliation up to 45 characters,
- *  so the flyer always fits (lib/flyer-limits.ts). */
-export const MAX_FACILITATORS = FLYER_LIMITS.facilitators, MAX_AFF = FLYER_LIMITS.facAffiliation;
-/** Target audience with a live check of the flyer limits (4 Dec 2026) */
-function AudienceInput({ init }: { init?: string | null }) {
-  const [v, setV] = useState(init ?? "");
-  const problem = v.trim() ? audienceProblem(v) : null, n = audienceGroups(v).length;
-  return (<>
-    <input name="targetAudience" required maxLength={300} value={v} onChange={(e) => setV(e.target.value)} aria-invalid={!!problem || undefined} className={cn("a-input", problem && "border-rose-400")} placeholder="e.g. Trainees, Consultants, Histotechnologists" />
-    <p className={cn("mt-1 text-xs", problem ? "font-semibold text-rose-600" : "text-slate-400")}>{problem ? `Too long for the flyer: ${problem}.` : `${n}/${FLYER_LIMITS.audienceGroups} groups · each up to ${FLYER_LIMITS.audienceGroup} characters`}</p>
-  </>);
-}
+/** Facilitators (LNH 30 Nov 2026): up to 8, each with an optional affiliation of at most 70 words, shown on the e-flyer. */
+export const MAX_FACILITATORS = 8, MAX_AFFILIATION_WORDS = 70;
+const words = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
 function Facilitators({ init }: { init: WorkshopInitial }) {
   const start = (init.facilitatorNames ?? []).map((name, i) => ({ name, affiliation: init.facilitatorAffiliations?.[i] ?? "" }));
   const [rows, setRows] = useState(start.length ? start : [{ name: "", affiliation: "" }]);
@@ -58,14 +48,14 @@ function Facilitators({ init }: { init: WorkshopInitial }) {
       <p className="a-label">Facilitators <span className="ml-1 font-normal text-slate-400">(up to {MAX_FACILITATORS}, name and affiliation; no photos)</span><OnFlyer /></p>
       {rows.length > MAX_FACILITATORS && <p className="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">This request has {rows.length} facilitators; the e-flyer allows {MAX_FACILITATORS}. Remove {rows.length - MAX_FACILITATORS} before saving.</p>}
       <ol className="space-y-3">
-        {rows.map((r, i) => { const n = r.affiliation.trim().length; return (
+        {rows.map((r, i) => { const n = words(r.affiliation); return (
           <li key={i} className="grid gap-2 rounded-xl border border-slate-200 p-3 sm:grid-cols-[1fr_1.6fr_auto]">
             <div><label className="text-xs font-semibold text-slate-600" htmlFor={`fac-${i}`}>Facilitator {i + 1}</label>
-              <input id={`fac-${i}`} name="facilitatorName" value={r.name} onChange={(e) => set(i, "name", e.target.value)} maxLength={120} aria-invalid={r.name.trim().length > FLYER_LIMITS.facName || undefined} className={cn("a-input mt-1", r.name.trim().length > FLYER_LIMITS.facName && "border-rose-400")} placeholder="Prof. Dr. Firstname Lastname" /></div>
-            <div><label className="text-xs font-semibold text-slate-600" htmlFor={`aff-${i}`}>Affiliation <span className="font-normal text-slate-400">(optional, up to {MAX_AFF} characters, e.g. designation and institution)</span></label>
-              <textarea id={`aff-${i}`} name="facilitatorAffiliation" rows={2} value={r.affiliation} onChange={(e) => set(i, "affiliation", e.target.value)} maxLength={800} aria-invalid={n > MAX_AFF || undefined}
-                className={cn("a-input mt-1", n > MAX_AFF && "border-rose-400")} placeholder="e.g. Professor of Pathology, Ohio State University" />
-              <p className={cn("mt-0.5 text-right text-[11px]", n > MAX_AFF ? "font-semibold text-rose-600" : "text-slate-400")}>{n} / {MAX_AFF} characters{r.name.trim().length > FLYER_LIMITS.facName ? ` · name ${r.name.trim().length} / ${FLYER_LIMITS.facName}` : ""}</p></div>
+              <input id={`fac-${i}`} name="facilitatorName" value={r.name} onChange={(e) => set(i, "name", e.target.value)} maxLength={120} className="a-input mt-1" placeholder="Prof. Dr. Firstname Lastname" /></div>
+            <div><label className="text-xs font-semibold text-slate-600" htmlFor={`aff-${i}`}>Affiliation <span className="font-normal text-slate-400">(optional, at most {MAX_AFFILIATION_WORDS} words)</span></label>
+              <textarea id={`aff-${i}`} name="facilitatorAffiliation" rows={2} value={r.affiliation} onChange={(e) => set(i, "affiliation", e.target.value)} maxLength={800} aria-invalid={n > MAX_AFFILIATION_WORDS || undefined}
+                className={cn("a-input mt-1", n > MAX_AFFILIATION_WORDS && "border-rose-400")} placeholder="e.g. Chair, Department of Pathology, The Ohio State University, Columbus, United States" />
+              <p className={cn("mt-0.5 text-right text-[11px]", n > MAX_AFFILIATION_WORDS ? "font-semibold text-rose-600" : "text-slate-400")}>{n} / {MAX_AFFILIATION_WORDS} words</p></div>
             <button type="button" onClick={() => setRows((r) => (r.length > 1 ? r.filter((_, j) => j !== i) : [{ name: "", affiliation: "" }]))} className="self-start rounded-md p-2 text-slate-400 hover:bg-slate-100 hover:text-rose-600 sm:mt-5" aria-label={`Remove facilitator ${i + 1}`}><X className="h-4 w-4" /></button>
           </li>
         ); })}
@@ -188,7 +178,7 @@ export function WorkshopForm({ venues, weeks, window, fixedDepartment, departmen
           <div className="sm:col-span-2"><L hint={committee && init.id ? "(finalised title, set by the committee)" : init.id ? undefined : "(proposed title; the committee finalises it)"} flyer>Workshop title</L><input name="title" required minLength={5} maxLength={100} defaultValue={init.title ?? ""} onInput={(e) => setTitleLen(e.currentTarget.value.length)} className="a-input" placeholder="e.g. Critical Care Day: Ventilation and Bedside Ultrasound" />
             <p className={`mt-1 text-xs ${titleLen > 70 ? "text-amber-700" : "text-slate-400"}`}>{titleLen}/100 characters · best under 70 for the flyer{titleLen > 70 ? " (a longer title prints in a smaller font)" : ""}</p>
             {init.proposedTitle && init.proposedTitle !== init.title && <p className="mt-1 text-xs text-slate-500">Proposed title: “{init.proposedTitle}”</p>}</div>
-          <div><L hint="(up to 60 characters)" flyer>Organizing person</L><input name="organiser" required maxLength={FLYER_LIMITS.organiser} defaultValue={init.organiser ?? ""} className="a-input" placeholder="Dr. Firstname Lastname, designation" /></div>
+          <div><L flyer>Organizing person</L><input name="organiser" required defaultValue={init.organiser ?? ""} className="a-input" placeholder="Dr. Firstname Lastname, designation" /></div>
           <div><L flyer>Workshop mode</L><select name="mode" value={mode} onChange={(e) => setMode(e.target.value)} className="a-input">{MODES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
           <div><L>Category</L>
             <select name="category" defaultValue={init.category ?? "A"} className="a-input"><option value="A">A · Multidisciplinary</option><option value="B">B · Departmental</option></select></div>
@@ -211,7 +201,7 @@ export function WorkshopForm({ venues, weeks, window, fixedDepartment, departmen
           <div className="sm:col-span-2"><L hint="(required, max 140 characters; printed under the title)" flyer>Flyer summary</L><textarea name="flyerSummary" required rows={2} maxLength={140} defaultValue={init.flyerSummary ?? ""} onInput={(e) => setSumLen(e.currentTarget.value.length)} className="a-input" placeholder="One or two lines for the flyer, e.g. Hands-on ventilator modes, lung and cardiac ultrasound, and haemodynamic monitoring." />
             <p className="mt-1 text-xs text-slate-400">{sumLen}/140 · one or two lines that make people want to attend; printed under the workshop title.</p></div>
           <div className="sm:col-span-2"><L hint="(one per line; for the committee, not printed on the flyer)">Educational objectives</L><textarea name="objectives" rows={3} maxLength={1500} required defaultValue={init.objectives ?? ""} className="a-input" placeholder={"By the end of the workshop participants will be able to…\n1. …\n2. …"} /></div>
-          <div className="sm:col-span-2"><L hint="(up to 4 groups separated by commas; printed as Who Should Attend)" flyer>Target audience</L><AudienceInput init={init.targetAudience} /></div>
+          <div className="sm:col-span-2"><L hint="(separate with commas; printed as Who Should Attend)" flyer>Target audience</L><input name="targetAudience" required maxLength={300} defaultValue={init.targetAudience ?? ""} className="a-input" placeholder="e.g. Trainees, Consultants, Histotechnologists" /></div>
           <div className="sm:col-span-2"><L hint="(time, topic, facilitator; one line each)">Preliminary programme</L><textarea name="prelimProgramme" rows={4} maxLength={3000} defaultValue={init.prelimProgramme ?? ""} className="a-input font-mono text-xs" placeholder={"09:00 Registration and pre-test\n09:30 Airway assessment, Dr. A\n10:30 Hands-on stations"} /></div>
         </div>
       </section>
@@ -279,8 +269,8 @@ export function WorkshopForm({ venues, weeks, window, fixedDepartment, departmen
       <section className="a-card p-6">
         <h2 className="mb-4 font-display text-base font-bold text-slate-900">3 · Workshop Director and facilitators</h2>
         <div className="grid gap-4 sm:grid-cols-3">
-          <div><L hint="(leads the workshop; up to 40 characters)" flyer>Workshop Director</L><input name="leadFaculty" required maxLength={FLYER_LIMITS.director} defaultValue={init.leadFaculty ?? ""} className="a-input" placeholder="Dr. Firstname Lastname" /></div>
-          <div><L hint="(up to 60 characters)" flyer>Degrees</L><input name="facultyDegrees" maxLength={FLYER_LIMITS.degrees} defaultValue={init.facultyDegrees ?? ""} className="a-input" placeholder="MBBS, FCPS" /></div>
+          <div><L hint="(leads the workshop)" flyer>Workshop Director</L><input name="leadFaculty" required defaultValue={init.leadFaculty ?? ""} className="a-input" placeholder="Dr. Firstname Lastname" /></div>
+          <div><L flyer>Degrees</L><input name="facultyDegrees" defaultValue={init.facultyDegrees ?? ""} className="a-input" placeholder="MBBS, FCPS" /></div>
           <div><L>Speaker contact no.</L><input name="facultyContact" inputMode="tel" pattern="(\+92|0)3\d{2}-?\d{7}" defaultValue={init.facultyContact ?? ""} className="a-input" placeholder="0300-1234567" /></div>
           <div className="sm:col-span-3"><L>Education and experience</L><textarea name="facultyProfile" rows={4} maxLength={2000} defaultValue={init.facultyProfile ?? ""} className="a-input" placeholder={"Qualifications, current post, years of experience, previous workshops taught."} /></div>
           <div className="sm:col-span-3"><Facilitators init={init} /></div>
