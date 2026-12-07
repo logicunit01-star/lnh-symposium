@@ -46,9 +46,15 @@ async function main() {
     }
   }
 
-  // Older databases: fill workshop settings once
+  // Default settings are filled ONCE per database (8 Dec 2026). Before, an empty setting was refilled on every deploy, so
+  // theme weeks the committee had removed came back (with the default workshop window). A marker row in "counters" records
+  // that the defaults were applied; migration 0039 sets the markers on databases that already had them.
+  const once = async (key: string) => {
+    const r = await db.execute<{ key: string }>(sql`insert into counters (key, value) values (${"seeded:" + key}, 1) on conflict (key) do nothing returning key`);
+    return ((r as any).rows ?? r).length > 0; // true only the first time
+  };
   const [ev] = await db.select().from(s.event).where(eq(s.event.id, 1));
-  if (ev && !ev.themeWeeks?.length) {
+  if (ev && (await once("workshop-settings")) && !ev.themeWeeks?.length) {
     await db.update(s.event).set({ themeWeeks: EVENT_DEFAULTS.themeWeeks, workshopStart: EVENT_DEFAULTS.workshopStart, workshopEnd: EVENT_DEFAULTS.workshopEnd }).where(eq(s.event.id, 1));
   }
   const [{ nv }] = await db.select({ nv: sql<number>`count(*)::int` }).from(s.venues);
@@ -61,11 +67,11 @@ async function main() {
   // SC feedback: official sender for automated emails, and the default dispatch schedule (31 Dec)
   await db.execute(sql`update event set email_from = 'Scientific Committee, 9th LNH Symposium <' || contact_email || '>' where email_from is null`);
   const [{ nj }] = await db.select({ nj: sql<number>`count(*)::int` }).from(s.emailJobs);
-  if (!nj) await db.insert(s.emailJobs).values([
+  if (!nj && (await once("email-jobs"))) await db.insert(s.emailJobs).values([
     { kind: "ABSTRACT_DECISIONS", runAt: new Date("2026-12-31T10:00:00+05:00"), createdBy: "Default schedule (SC feedback)", note: "After finalisation of the agenda" },
     { kind: "INVITATIONS", runAt: new Date("2026-12-31T10:30:00+05:00"), createdBy: "Default schedule (SC feedback)", note: "After finalisation of the agenda" },
   ]);
-  if (ev && !ev.sessionSlots?.length) {
+  if (ev && (await once("session-slots")) && !ev.sessionSlots?.length) {
     const { sessionSlots, agendaTemplates, abstractP1Open, abstractP1Close, abstractP2Open, abstractP2Close, sciLockAt } = EVENT_DEFAULTS;
     await db.update(s.event).set({ sessionSlots, agendaTemplates, abstractP1Open, abstractP1Close, abstractP2Open, abstractP2Close, sciLockAt }).where(eq(s.event.id, 1));
   }
