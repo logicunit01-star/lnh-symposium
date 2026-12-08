@@ -31,7 +31,7 @@ export async function sendDeptMail(f: FormData): Promise<{ error?: string } | vo
   const { departments, recipients } = await deptRecipients(i);
   if (!recipients.length) return { error: "Nobody to send to: no active department logins (or department emails) match your choice." };
   const lists = i.includeList ? await deptLists(i.topic, departments) : new Map();
-  const ev = await getEvent(), brand = { name: ev.name, dates: eventDaysLabel(ev), theme: "Shaping the New Era of Healthcare" };
+  const ev = await getEvent(), brand = { name: ev.name, dates: eventDaysLabel(ev), theme: ev.theme || "Shaping the New Era of Healthcare" }; // 8 Dec 2026: from Event settings
   const snd = await senderFor("BROADCAST");
   const [path, cta] = LINK[i.topic], link = `${appUrl()}${path}`;
   const batch = `DEPTMAIL-${Date.now().toString(36).toUpperCase()}`;

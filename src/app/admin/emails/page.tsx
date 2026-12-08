@@ -128,7 +128,7 @@ export default async function Emails({ searchParams }: { searchParams: { tab?: s
   const templates = await allTemplates();
   const sel = templates.find((t) => t.key === searchParams.t) ?? templates[0];
   const def = DEFAULT_TEMPLATES[sel.key];
-  const preview = renderTemplate(sel, { ...SAMPLE_VARS, event_name: ev.name, event_dates: eventDaysLabel(ev), event_theme: "Shaping the New Era of Healthcare", contact_email: ev.contactEmail });
+  const preview = renderTemplate(sel, { ...SAMPLE_VARS, event_name: ev.name, event_dates: eventDaysLabel(ev), event_theme: ev.theme || "Shaping the New Era of Healthcare", contact_email: ev.contactEmail });
   const mailboxes = await db.select({ id: s.mailAccounts.id, label: s.mailAccounts.label, fromName: s.mailAccounts.fromName, fromAddress: s.mailAccounts.fromAddress, isDefault: s.mailAccounts.isDefault, active: s.mailAccounts.active }).from(s.mailAccounts);
   const dflt = mailboxes.find((m) => m.isDefault && m.active) ?? mailboxes.find((m) => m.active);
   const editSender = can(u, "mail");

@@ -61,7 +61,7 @@ export async function sendTemplate(key: TemplateKey, to: string, vars: MergeVars
   // {{reply_email}}: where a reply to this email goes (same order as the Reply-To header in sendEmail)
   const acc = await pickAccount(snd.accountId).catch(() => null);
   const reply_email = opts.replyTo || snd.replyTo || acc?.replyTo || acc?.fromAddress || ev.contactEmail;
-  const { subject, html } = renderTemplate(t, { event_name: ev.name, event_dates: eventDaysLabel(ev), event_theme: "Shaping the New Era of Healthcare", contact_email: ev.contactEmail, reply_email, ...vars });
+  const { subject, html } = renderTemplate(t, { event_name: ev.name, event_dates: eventDaysLabel(ev), event_theme: ev.theme || "Shaping the New Era of Healthcare", contact_email: ev.contactEmail, reply_email, ...vars });
   return sendEmail(to, subject, html, opts.attachments ?? [], {
     from: snd.from, fromName: snd.fromName, accountId: snd.accountId, cc: opts.noCc ? null : snd.cc,
     replyTo: opts.replyTo || snd.replyTo, fallbackReplyTo: snd.fallbackReplyTo, templateKey: key, ref: opts.ref ?? null, priority: opts.priority,
