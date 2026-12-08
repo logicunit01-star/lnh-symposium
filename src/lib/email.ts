@@ -53,7 +53,7 @@ export async function senderFor(key: TemplateKey, t?: Template) {
 }
 
 /** Send a notification with its template and sender settings, recorded in the sent log. Returns DISABLED when an optional notification is switched off. */
-export async function sendTemplate(key: TemplateKey, to: string, vars: MergeVars, opts: { ref?: string | null; noCc?: boolean; replyTo?: string | null; priority?: number; attachments?: { filename: string; content: Buffer | Uint8Array; contentType?: string; cid?: string }[] } = {}) {
+export async function sendTemplate(key: TemplateKey, to: string, vars: MergeVars, opts: { ref?: string | null; noCc?: boolean; cc?: string | null; replyTo?: string | null; priority?: number; attachments?: { filename: string; content: Buffer | Uint8Array; contentType?: string; cid?: string }[] } = {}) {
   const ev = await getEvent();
   const t = await getTemplate(key);
   if (!t.enabled && DEFAULT_TEMPLATES[key].switchable) return "DISABLED";
@@ -63,7 +63,7 @@ export async function sendTemplate(key: TemplateKey, to: string, vars: MergeVars
   const reply_email = opts.replyTo || snd.replyTo || acc?.replyTo || acc?.fromAddress || ev.contactEmail;
   const { subject, html } = renderTemplate(t, { event_name: ev.name, event_dates: eventDaysLabel(ev), event_theme: ev.theme || "Shaping the New Era of Healthcare", contact_email: ev.contactEmail, reply_email, ...vars });
   return sendEmail(to, subject, html, opts.attachments ?? [], {
-    from: snd.from, fromName: snd.fromName, accountId: snd.accountId, cc: opts.noCc ? null : snd.cc,
+    from: snd.from, fromName: snd.fromName, accountId: snd.accountId, cc: [opts.noCc ? null : snd.cc, opts.cc].filter(Boolean).join(", ") || null, // opts.cc: an extra copy, e.g. to the HOD (8 Dec 2026)
     replyTo: opts.replyTo || snd.replyTo, fallbackReplyTo: snd.fallbackReplyTo, templateKey: key, ref: opts.ref ?? null, priority: opts.priority,
   });
 }

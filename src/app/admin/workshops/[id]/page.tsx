@@ -12,12 +12,17 @@ import { PageTitle } from "@/components/admin/ui";
 import { Bar, WpStatus, pct } from "@/components/admin/wp";
 import { CampusMap } from "@/components/CampusMap";
 import { cn, fmtDate, fmtDateTime, pkr } from "@/lib/utils";
-import { decideLowFill, deleteWorkshop, messageWorkshopParticipants, notifyWaitlist, resubmitFlyer, reviewWorkshop, unlockWorkshop } from "../actions";
+import { decideLowFill, deleteWorkshop, inviteFacilitators, messageWorkshopParticipants, notifyWaitlist, resubmitFlyer, reviewWorkshop, unlockWorkshop } from "../actions";
 import { BatchProgress } from "@/components/admin/BatchProgress";
+import { FacilitatorInvite } from "@/components/admin/FacilitatorInvite";
+import { getTemplate, renderTemplate } from "@/lib/email";
+import { facilitatorInviteVars } from "@/lib/facilitator-invite";
+
+const FA_ERR: Record<string, string> = { confirm: "Tick the confirmation to send the invitations.", none: "Enter at least one facilitator with an email address.", row: "Check row", off: "The facilitator invitation is switched off in Automated emails.", scope: "Only a workshop of your department (not rejected) can send invitations." };
 
 const MSG_ERR: Record<string, string> = { confirm: "Tick the confirmation to send the email.", text: "Enter a subject and a message.", none: "Nobody matches: no registered participants for this choice.", scope: "Only an approved workshop of your department can be emailed from here." };
 
-export default async function WorkshopDetail({ params, searchParams }: { params: { id: string }; searchParams: { saved?: string; err?: string; locked?: string; msg?: string; sent?: string; msgerr?: string } }) {
+export default async function WorkshopDetail({ params, searchParams }: { params: { id: string }; searchParams: { saved?: string; err?: string; locked?: string; msg?: string; sent?: string; msgerr?: string; fasent?: string; fafail?: string; faerr?: string; n?: string } }) {
   const u = await requirePerm("workshops");
   const sc = await staffScope(u);
   const ev = await getEvent();
@@ -43,6 +48,12 @@ export default async function WorkshopDetail({ params, searchParams }: { params:
   const weekLabel = w.themeWeek ? ev.themeWeeks[w.themeWeek - 1]?.label : null;
   // 2 Dec 2026: the flyer can be previewed from submission, so the department can check it (and shorten Form A) before the decision
   const flyerFit = w.status !== "REJECTED" ? await workshopFlyerCheck(flyerInput(w, venue), ev) : null;
+  // 8 Dec 2026: facilitator invitation (template from Automated emails), for the workshop's own department or the committee
+  const canInvite = w.status !== "REJECTED" && (own || can(u, "workshops.edit"));
+  const faTpl = await getTemplate("WORKSHOP_FACILITATOR_INVITE");
+  const { eventDaysLabel } = await import("@/lib/event");
+  const faPreview = renderTemplate(faTpl, { event_name: ev.name, event_dates: eventDaysLabel(ev), event_theme: ev.theme, contact_email: ev.contactEmail, ...facilitatorInviteVars(w, venue ?? null), name: "Prof. Dr. [facilitator's name]" });
+  const faReply = faTpl.replyTo || null;
 
   const F = ({ l, v }: { l: string; v: React.ReactNode }) => <div><dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{l}</dt><dd className="mt-0.5 text-sm text-slate-800">{v || <span className="text-slate-400">—</span>}</dd></div>;
 
@@ -122,6 +133,20 @@ export default async function WorkshopDetail({ params, searchParams }: { params:
             {w.facultyProfile && <p className="mt-3 whitespace-pre-line text-sm text-slate-600">{w.facultyProfile}</p>}
             {w.facilitatorNames.length > 0 && <div className="mt-4 border-t border-slate-100 pt-3"><p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Facilitators</p><ul className="mt-1 list-disc pl-5 text-sm text-slate-600">{w.facilitatorNames.map((n, i) => <li key={i}>{n}{w.facilitatorAffiliations?.[i] && <span className="block text-xs text-slate-500">{w.facilitatorAffiliations[i]}</span>}</li>)}</ul></div>}
           </div>
+
+          {/* 8 Dec 2026 (LNH): the HOD invites the facilitators by email with the committee's template */}
+          {canInvite && (
+            <div id="facilitator-invite" className="a-card scroll-mt-6 p-5">
+              <h2 className="font-display text-base font-bold">Invite facilitators by email</h2>
+              <p className="mt-1 text-sm text-slate-600">Sends the Workshop Committee&apos;s invitation (Admin → Automated emails → Invitation to workshop facilitators) with this workshop&apos;s title, department, date, time and venue.{faReply ? ` Replies go to ${faReply}.` : ""}</p>
+              {searchParams.fasent && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{searchParams.fasent} invitation(s) sent{Number(searchParams.fafail) ? `, ${searchParams.fafail} not delivered yet (retried automatically; see Automated emails → Sent emails)` : ""}. Recorded in this workshop&apos;s history.</p>}
+              {searchParams.faerr && <p role="alert" className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{searchParams.faerr === "row" ? `${FA_ERR.row} ${searchParams.n ?? ""}: enter the name and a valid email address.` : FA_ERR[searchParams.faerr] ?? "Not sent."}</p>}
+              {faTpl.enabled ? <>
+                <div className="mt-4"><FacilitatorInvite key={searchParams.fasent ?? "new"} action={inviteFacilitators.bind(null, w.id)} names={w.facilitatorNames} canCc={!!u.email && !/\.local$/i.test(u.email)} /></div>
+                <details className="mt-4 rounded-xl border border-slate-200"><summary className="cursor-pointer px-3 py-2 text-sm font-semibold text-lnh-blue">Preview the invitation · {faPreview.subject}</summary><div className="overflow-x-auto"><iframe title="Facilitator invitation preview" srcDoc={faPreview.html} className="h-[600px] w-full min-w-[640px] bg-slate-100" /></div></details>
+              </> : <p className="mt-3 text-sm text-amber-700">The facilitator invitation is switched off in Automated emails.</p>}
+            </div>
+          )}
 
           <div className="a-card p-5">
             <h2 className="font-display text-base font-bold">People and equipment</h2>

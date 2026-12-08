@@ -323,3 +323,43 @@ export async function messageWorkshopParticipants(workshopId: string, f: FormDat
   revalidatePath(`/admin/workshops/${workshopId}`);
   back(`msg=${batch}&sent=${list.length}`);
 }
+
+/**
+ * 8 Dec 2026 (LNH): the HOD (or the Workshop committee) emails the facilitator invitation to the people typed on the workshop page.
+ * Text and mailbox come from the "Invitation to workshop facilitators" template; the emails are not stored on the workshop.
+ */
+export async function inviteFacilitators(workshopId: string, f: FormData) {
+  const u = await requirePerm("workshops");
+  const back = (q: string) => redirect(`/admin/workshops/${workshopId}?${q}#facilitator-invite`);
+  const { wpWorkshops } = await import("@/lib/wp");
+  const sc = await staffScope(u);
+  const row = (await wpWorkshops(sc)).find((r) => r.w.id === workshopId);
+  // the workshop's own department (HOD / coordinator) or the Workshop committee (edit rights)
+  const allowed = !!row && ((!sc.all && sc.departments.includes(row.w.department ?? "")) || can(u, "workshops.edit"));
+  if (!row || !allowed || row.w.status === "REJECTED") back("faerr=scope");
+  if (f.get("confirm") !== "on") back("faerr=confirm");
+  const { getTemplate, sendTemplate } = await import("@/lib/email");
+  if (!(await getTemplate("WORKSHOP_FACILITATOR_INVITE")).enabled) back("faerr=off");
+  const names = f.getAll("facName").map((x) => String(x).replace(/\s+/g, " ").trim().slice(0, 120));
+  const emails = f.getAll("facEmail").map((x) => String(x).trim().toLowerCase().slice(0, 200));
+  const seen = new Set<string>(), list: { name: string; email: string }[] = [];
+  for (let i = 0; i < Math.min(names.length, 12); i++) {
+    const email = emails[i] ?? "", name = names.at(i) ?? "";
+    if (!email) continue;
+    if (!name || !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) back(`faerr=row&n=${i + 1}`);
+    if (!seen.has(email)) { seen.add(email); list.push({ name, email }); }
+  }
+  if (!list.length) back("faerr=none");
+  const { facilitatorInviteVars } = await import("@/lib/facilitator-invite");
+  const vars = facilitatorInviteVars(row!.w, row!.venue ?? null);
+  const cc = f.get("ccMe") === "on" && u.email && !/\.local$/i.test(u.email) ? u.email : null;
+  const batch = `FACINV-${Date.now().toString(36).toUpperCase()}`;
+  let ok = 0, failed = 0;
+  for (const p of list) {
+    const r = await sendTemplate("WORKSHOP_FACILITATOR_INVITE", p.email, { ...vars, name: p.name }, { ref: batch, cc });
+    if (r === "FAILED") failed++; else ok++;
+  }
+  await log(workshopId, u, row!.w.status, row!.w.status, `Facilitator invitation emailed to ${list.map((p) => `${p.name} <${p.email}>`).join(", ")}${failed ? ` (${failed} not delivered yet)` : ""}`);
+  revalidatePath(`/admin/workshops/${workshopId}`);
+  back(`fasent=${ok}&fafail=${failed}`);
+}

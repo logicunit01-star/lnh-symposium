@@ -58,7 +58,7 @@ export const TEMPLATE_KEYS = [
   "REGISTRATION_RECEIVED", "REGISTRATION_CONFIRMED", "WORKSHOP_CONFIRMED", "PAYMENT_PENDING", "SEAT_HOLD_EXPIRED",
   "SIGN_IN_CODE",
   "GUEST_RECEIVED", "GUEST_TO_APPROVE", "GUEST_NOT_APPROVED",
-  "WORKSHOP_REQUEST_APPROVED", "WORKSHOP_REQUEST_REJECTED", "WORKSHOP_FLYER_APPROVED", "WAITLIST_SEAT_FREE", "WORKSHOP_CANCELLED",
+  "WORKSHOP_REQUEST_APPROVED", "WORKSHOP_REQUEST_REJECTED", "WORKSHOP_FLYER_APPROVED", "WAITLIST_SEAT_FREE", "WORKSHOP_CANCELLED", "WORKSHOP_FACILITATOR_INVITE",
   "CERTIFICATE_READY", "WORKSHOP_CERTIFICATE", "WORKSHOP_FEEDBACK_REQUEST",
   "ABSTRACT_RECEIVED", "ABSTRACT_ACCEPTED", "ABSTRACT_ACCEPTED_POSTER", "ABSTRACT_REJECTED", "INVITE_SPEAKER", "INVITE_CHAIR", "INVITE_REMINDER",
   "AGENDA_SUBMITTED", "AGENDA_APPROVED", "SESSION_FLYER_READY", "SESSION_DETAILS_REQUEST", "AGENDA_RETURNED", "AGENDA_CHANGES_SUBMITTED",
@@ -526,6 +526,39 @@ The Marketing department has approved the flyer for "{{workshop}}" ({{workshop_d
 
 Download and share it with the button below.`,
     buttonLabel: "Download the flyer",
+  },
+  // 8 Dec 2026 (LNH text): the HOD invites the workshop's facilitators from the workshop page, typing each name and email
+  WORKSHOP_FACILITATOR_INVITE: {
+    category: "Workshops", name: "Invitation to workshop facilitators", audience: "Workshop facilitators (name and email entered by the HOD)", when: "When the HOD sends it from the workshop page (Invite facilitators)", switchable: true,
+    subject: "9th LNH Symposium – Invitation as Facilitator: {{workshop}}",
+    body: `Respected {{name}},
+
+On behalf of the Workshop Committee, it is my pleasure to invite you to join us as a facilitator for the following pre-symposium workshop:
+
+**Workshop Title:** {{workshop}}
+**Organized by:** Department of {{department}}
+**Date:** {{workshop_date}}
+**Time:** {{workshop_time}}
+**Venue:** {{venue}}
+
+In recognition of your expertise in this field, your participation would add considerable academic value to the workshop and to the symposium as a whole.
+
+We would be grateful if you could confirm your availability by replying to this email. Further details regarding the programme, session allocation and logistical arrangements will be shared by the organizing department in due course.
+
+Should you require any further information, please contact the Symposium Secretariat.
+
+We thank you for your support and look forward to your participation.
+
+Regards,
+
+**Prof. Dr. Syed Sheeraz ur Rehman**
+Chairperson, Workshop Committee
+9th LNH Symposium
+Liaquat National Hospital & Medical College, Karachi
+
+(Issued by the 9th LNH Symposium Secretariat on behalf of the Chairperson, Workshop Committee)
+
+Disclaimer: This email and any attachments are intended solely for the named recipient and may contain confidential information. If you have received this message in error, please notify the sender by replying to this email and delete it from your system. Any unauthorized review, use, disclosure or distribution is prohibited. Workshop details, including date, time and venue, are subject to change; any changes will be communicated by the Symposium Secretariat or the organizing department.`,
   },
   WAITLIST_SEAT_FREE: {
     category: "Workshops", name: "Waitlist: a seat is free", audience: "People on a workshop waitlist", when: "When the committee emails the waitlist after seats open",
