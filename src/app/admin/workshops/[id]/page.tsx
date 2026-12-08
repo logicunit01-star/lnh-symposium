@@ -12,9 +12,12 @@ import { PageTitle } from "@/components/admin/ui";
 import { Bar, WpStatus, pct } from "@/components/admin/wp";
 import { CampusMap } from "@/components/CampusMap";
 import { cn, fmtDate, fmtDateTime, pkr } from "@/lib/utils";
-import { decideLowFill, deleteWorkshop, notifyWaitlist, resubmitFlyer, reviewWorkshop, unlockWorkshop } from "../actions";
+import { decideLowFill, deleteWorkshop, messageWorkshopParticipants, notifyWaitlist, resubmitFlyer, reviewWorkshop, unlockWorkshop } from "../actions";
+import { BatchProgress } from "@/components/admin/BatchProgress";
 
-export default async function WorkshopDetail({ params, searchParams }: { params: { id: string }; searchParams: { saved?: string; err?: string; locked?: string } }) {
+const MSG_ERR: Record<string, string> = { confirm: "Tick the confirmation to send the email.", text: "Enter a subject and a message.", none: "Nobody matches: no registered participants for this choice.", scope: "Only an approved workshop of your department can be emailed from here." };
+
+export default async function WorkshopDetail({ params, searchParams }: { params: { id: string }; searchParams: { saved?: string; err?: string; locked?: string; msg?: string; sent?: string; msgerr?: string } }) {
   const u = await requirePerm("workshops");
   const sc = await staffScope(u);
   const ev = await getEvent();
@@ -133,6 +136,24 @@ export default async function WorkshopDetail({ params, searchParams }: { params:
             <div id="participants" className="a-card scroll-mt-6 p-5">
               <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-display text-base font-bold">Registered participants ({applicants.length})</h2>
                 {applicants.length > 0 && <a href={`/api/admin/export/registrations?session=${w.id}&format=xlsx`} className="a-btn-ghost py-1.5 text-xs"><FileSpreadsheet className="h-4 w-4" />Excel</a>}</div>
+              {searchParams.msg && <div className="mt-3"><BatchProgress batch={searchParams.msg} /></div>}
+              {searchParams.msgerr && <p role="alert" className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{MSG_ERR[searchParams.msgerr] ?? "Not sent."}</p>}
+              {/* 8 Dec 2026: the department (HOD) emails its own workshop participants */}
+              {applicants.length > 0 && (
+                <details key={searchParams.msg ?? "new"} className="mt-3 rounded-xl border border-slate-200 p-3" open={!!searchParams.msgerr}>
+                  <summary className="cursor-pointer text-sm font-semibold text-lnh-blue">Email these participants</summary>
+                  <form action={messageWorkshopParticipants.bind(null, w.id)} className="mt-3 space-y-3">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div><label className="a-label" htmlFor="m-aud">Send to</label><select id="m-aud" name="audience" className="a-input"><option value="PAID">Confirmed participants (paid or waived)</option><option value="ALL">Everyone registered (including payment pending)</option></select></div>
+                      <div><label className="a-label" htmlFor="m-subj">Subject</label><input id="m-subj" name="subject" required minLength={3} maxLength={150} className="a-input" placeholder={`About ${w.title.slice(0, 60)}`} /></div>
+                    </div>
+                    <div><label className="a-label" htmlFor="m-body">Message</label><textarea id="m-body" name="body" required minLength={5} maxLength={5000} rows={6} className="a-input" placeholder={"e.g. Please bring your laptop and arrive 15 minutes early for registration.\n\nA blank line starts a new paragraph."} />
+                      <p className="mt-1 text-xs text-slate-500">Each participant gets a personal email (Dear Dr. …) from the symposium mailbox, with this workshop's name and your name at the top. Replies come to your email. Every email is recorded in the sent log and this workshop's history.</p></div>
+                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="confirm" required />I have checked the text; send it now</label>
+                    <button className="a-btn-red">Send email</button>
+                  </form>
+                </details>
+              )}
               {applicants.length ? (
                 <div className="mt-3 overflow-x-auto">
                   <table className="a-table"><thead><tr><th>#</th><th>Participant</th><th>Designation / institution</th><th>Contact</th><th>Payment</th><th>Registered</th><th>Checked in</th></tr></thead>

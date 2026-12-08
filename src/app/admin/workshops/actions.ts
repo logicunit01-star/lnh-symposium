@@ -285,3 +285,41 @@ export async function resubmitFlyer(id: string) {
   revalidatePath(`/admin/workshops/${id}`); revalidatePath("/admin/flyers");
   redirect(`/admin/workshops/${id}`);
 }
+
+/**
+ * 8 Dec 2026 (decision: HODs may email their own workshop participants): staff who can see an APPROVED workshop (its department's
+ * HOD / coordinator, or the Workshop committee) email its registered participants from the portal. Email only, from the
+ * "Messages from staff" mailbox; replies go to the sender's own email. Queued as one batch, recorded in the sent log and in the
+ * workshop's history.
+ */
+export async function messageWorkshopParticipants(workshopId: string, f: FormData) {
+  const u = await requirePerm("workshops");
+  const back = (q: string) => redirect(`/admin/workshops/${workshopId}?${q}#participants`);
+  const { wpWorkshops } = await import("@/lib/wp");
+  const row = (await wpWorkshops(await staffScope(u))).find((r) => r.w.id === workshopId);
+  if (!row || row.w.status !== "APPROVED") back("msgerr=scope");
+  if (f.get("confirm") !== "on") back("msgerr=confirm");
+  const subject = (str(f, "subject") ?? "").slice(0, 150), body = (str(f, "body") ?? "").slice(0, 5000);
+  if (subject.length < 3 || body.length < 5) back("msgerr=text");
+  const states = f.get("audience") === "ALL" ? ["PENDING", "PAID", "WAIVED"] : ["PAID", "WAIVED"];
+  const list = await db.selectDistinct({ title: s.registrations.title, firstName: s.registrations.firstName, lastName: s.registrations.lastName, email: s.registrations.email, regNo: s.registrations.regNo })
+    .from(s.registrationItems).innerJoin(s.registrations, eq(s.registrations.id, s.registrationItems.registrationId))
+    .where(and(eq(s.registrationItems.sessionId, workshopId), inArray(s.registrations.paymentStatus, states as any)));
+  if (!list.length) back("msgerr=none");
+  const { senderFor } = await import("@/lib/email");
+  const snd = await senderFor("BROADCAST");
+  const ev = await getEvent(), { eventDaysLabel } = await import("@/lib/event");
+  const brand = { name: ev.name, dates: eventDaysLabel(ev), theme: ev.theme || "Shaping the New Era of Healthcare" };
+  const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const intro = `<p style="color:#5C6B8C;font-size:13px">Message about the workshop <b>${esc(row!.w.title)}</b>${row!.w.workshopNo ? ` (${esc(row!.w.workshopNo)})` : ""} from ${esc(u.name)}${row!.w.department ? `, ${esc(row!.w.department)}` : ""}.</p>`;
+  const html = (r: { title: string | null; firstName: string; lastName: string }) => emailLayout(esc(subject), `${intro}<p>Dear ${esc(`${r.title ?? ""} ${r.firstName} ${r.lastName}`.trim())},</p>${body.split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}`, undefined, brand);
+  // replies go to the sender, unless their login has no real address (department logins ending .local)
+  const own = u.email && !/\.local$/i.test(u.email) ? u.email : null;
+  const batch = `BROADCAST-W${Date.now().toString(36).toUpperCase()}`;
+  for (const r of list) {
+    await sendEmail(r.email, subject, html(r), [], { from: snd.from, fromName: snd.fromName, accountId: snd.accountId, cc: null, replyTo: own ?? snd.replyTo, fallbackReplyTo: snd.fallbackReplyTo, templateKey: "BROADCAST", ref: batch, defer: true });
+  }
+  await log(workshopId, u, row!.w.status, row!.w.status, `Email to ${list.length} participant(s): “${subject}” (${batch})`);
+  revalidatePath(`/admin/workshops/${workshopId}`);
+  back(`msg=${batch}&sent=${list.length}`);
+}

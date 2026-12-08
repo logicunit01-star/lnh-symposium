@@ -8,9 +8,10 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 /** Bulk message progress (Reminders & certificates): sends the next part of a batch (unless lnh-notifier does it) and reports counts. */
 export async function POST(req: Request) {
-  if (!(await apiUser("notifications"))) return Response.json({ error: "Not allowed" }, { status: 403 });
   const { ref } = await req.json().catch(() => ({}));
   if (typeof ref !== "string" || !/^BROADCAST-[A-Z0-9]+$/.test(ref)) return Response.json({ error: "Unknown batch" }, { status: 400 });
+  // 8 Dec 2026: workshop messages (BROADCAST-W…) are followed by the workshop staff who sent them
+  if (!(await apiUser(ref.startsWith("BROADCAST-W") ? "workshops" : "notifications"))) return Response.json({ error: "Not allowed" }, { status: 403 });
   if (!workerMode()) await drainOutbox({ ref, max: 40, budgetMs: 20_000 });
   // messages waiting for a later retry are reported separately, so the page stops polling once the first pass is done
   const st = sql<string>`case when ${s.notificationLog.status} = 'QUEUED' and ${s.notificationLog.nextAttemptAt} > now() then 'RETRY' else ${s.notificationLog.status} end`;
