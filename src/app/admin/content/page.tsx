@@ -16,7 +16,14 @@ function SpeakerFields({ x }: { x?: Speaker }) {
       <div><label className="a-label">Country</label><input name="country" defaultValue={x?.country ?? "Pakistan"} className="a-input" /></div>
       <div className="sm:col-span-3"><label className="a-label">Topic</label><input name="topic" defaultValue={x?.topic ?? ""} className="a-input" /></div>
       <div className="sm:col-span-4"><label className="a-label">Bio</label><textarea name="bio" rows={3} defaultValue={x?.bio ?? ""} className="a-input" /></div>
-      <div className="sm:col-span-2"><label className="a-label">Photo URL</label><input name="photoUrl" defaultValue={x?.photoUrl ?? ""} placeholder="https://… or /speakers/name.jpg" className="a-input" /></div>
+      <div className="sm:col-span-2">
+        <label className="a-label">Photo (upload)</label>
+        <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" className="a-input" />
+        <p className="mt-1 text-xs text-slate-500">JPG, PNG or WebP, up to 5 MB. Saved in the portal and resized automatically, so it always shows.</p>
+        {x?.photoUrl?.startsWith("/api/speakers/") && <label className="mt-1 flex items-center gap-2 text-xs text-rose-700"><input type="checkbox" name="removePhoto" /> Remove the uploaded photo</label>}
+      </div>
+      <div className="sm:col-span-2"><label className="a-label">or Photo URL</label><input name="photoUrl" defaultValue={x?.photoUrl ?? ""} placeholder="https://… (only if no photo is uploaded)" className="a-input" />
+        {x?.photoUrl?.startsWith("/api/speakers/") && <p className="mt-1 text-xs text-emerald-700">Uploaded photo in use. Typing a different web address here replaces it.</p>}</div>
       <div className="sm:col-span-2"><label className="a-label">LinkedIn URL</label><input name="linkedin" defaultValue={x?.linkedin ?? ""} className="a-input" /></div>
       <div><label className="a-label">Order</label><input name="order" type="number" defaultValue={x?.order ?? 0} className="a-input" /></div>
       <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" name="featured" defaultChecked={x?.featured} /> Featured on homepage</label>

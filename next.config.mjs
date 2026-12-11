@@ -24,7 +24,7 @@ const securityHeaders = [
 const nextConfig = {
   experimental: { instrumentationHook: true, serverActions: { bodySizeLimit: "6mb" }, serverComponentsExternalPackages: ["pg", "@electric-sql/pglite", "pdf-lib", "nodemailer", "qrcode", "pdfjs-dist", "@napi-rs/canvas"],
     // flyer JPG (4 Dec 2026): make sure Vercel ships the pdf.js build and the canvas binary with the flyer routes
-    outputFileTracingIncludes: { "/api/workshops/[slug]/flyer": ["./node_modules/pdfjs-dist/legacy/build/*.mjs", "./node_modules/@napi-rs/canvas*/**"], "/api/sessions/[slug]/flyer": ["./node_modules/pdfjs-dist/legacy/build/*.mjs", "./node_modules/@napi-rs/canvas*/**"], "/workshops/[slug]/flyer": ["./node_modules/pdfjs-dist/legacy/build/*.mjs", "./node_modules/@napi-rs/canvas*/**"], "/sessions/[slug]/flyer": ["./node_modules/pdfjs-dist/legacy/build/*.mjs", "./node_modules/@napi-rs/canvas*/**"] } },
+    outputFileTracingIncludes: { "/api/workshops/[slug]/flyer": ["./node_modules/pdfjs-dist/legacy/build/*.mjs", "./node_modules/@napi-rs/canvas*/**"], "/api/sessions/[slug]/flyer": ["./node_modules/pdfjs-dist/legacy/build/*.mjs", "./node_modules/@napi-rs/canvas*/**"], "/workshops/[slug]/flyer": ["./node_modules/pdfjs-dist/legacy/build/*.mjs", "./node_modules/@napi-rs/canvas*/**"], "/sessions/[slug]/flyer": ["./node_modules/pdfjs-dist/legacy/build/*.mjs", "./node_modules/@napi-rs/canvas*/**"], "/admin/content": ["./node_modules/@napi-rs/canvas*/**"] } },
   poweredByHeader: false,
   async headers() { return [{ source: "/:path*", headers: securityHeaders }]; },
 };

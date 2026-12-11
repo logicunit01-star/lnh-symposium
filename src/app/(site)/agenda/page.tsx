@@ -20,6 +20,8 @@ export default async function Agenda({ searchParams }: { searchParams: { type?: 
   const early = isEarlyBird(ev);
   const type = TYPES.includes(String(searchParams.type).toUpperCase()) ? String(searchParams.type).toUpperCase() : "";
   const hall = searchParams.hall ?? "";
+  // 11 Dec 2026: only the session types that are actually on the agenda get a filter button (no empty Keynote/Ceremony filters)
+  const shownTypes = TYPES.filter((t) => all.some((p) => p.type === t));
   const halls = [...new Set(all.filter((p) => p.type !== "BREAK").map((p) => p.hall).filter(Boolean))].sort() as string[];
   const prog = all.filter((p) => (!type || p.type === type || (p.type === "BREAK" && !hall && !type)) && (!hall || p.hall === hall));
   const days = [...new Set(all.map((p) => p.day))].sort((a, b) => (a === 0 ? 99 : a) - (b === 0 ? 99 : b));
@@ -52,8 +54,8 @@ export default async function Agenda({ searchParams }: { searchParams: { type?: 
       <div className="container-x">
         {/* filters */}
         <nav aria-label="Filter the agenda" className="mb-8 flex flex-wrap items-center gap-2">
-          <Link href={q("type", "")} aria-current={!type ? "page" : undefined} className={cn("inline-flex min-h-[40px] items-center rounded-full border px-4 text-sm", !type ? "border-lnh-sky bg-lnh-sky/15 font-semibold text-white" : "border-white/20 text-slate-200 hover:border-white/50")}>All types</Link>
-          {TYPES.map((t) => (
+          <Link href={q("type", "")} aria-current={!type ? "page" : undefined} className={cn("inline-flex min-h-[40px] items-center rounded-full border px-4 text-sm", shownTypes.length < 2 && "hidden", !type ? "border-lnh-sky bg-lnh-sky/15 font-semibold text-white" : "border-white/20 text-slate-200 hover:border-white/50")}>All types</Link>
+          {shownTypes.length > 1 && shownTypes.map((t) => (
             <Link key={t} href={q("type", t)} aria-current={type === t ? "page" : undefined} className={cn("inline-flex min-h-[40px] items-center rounded-full border px-4 text-sm", type === t ? "border-lnh-sky bg-lnh-sky/15 font-semibold text-white" : "border-white/20 text-slate-200 hover:border-white/50")}>{SESSION_TYPE_LABEL[t]}{t === "WORKSHOP" ? "s" : ""}</Link>
           ))}
           <form action="/agenda" className="ml-auto flex items-center gap-2">

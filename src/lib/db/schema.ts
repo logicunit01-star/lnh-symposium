@@ -137,6 +137,14 @@ export const speakers = pgTable("speakers", {
   order: integer("order").notNull().default(0),
 });
 
+/** 11 Dec 2026: uploaded speaker photographs (base64), served by /api/speakers/[id]/photo. Separate table so speaker lists stay light. */
+export const speakerPhotos = pgTable("speaker_photos", {
+  speakerId: text("speaker_id").primaryKey().references(() => speakers.id, { onDelete: "cascade" }),
+  mime: text("mime").notNull(),
+  data: text("data").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
 export const committee = pgTable("committee_members", {
   id: id(),
   name: text("name").notNull(),

@@ -12,6 +12,7 @@ import { issueCertificates } from "@/lib/certificates";
 import { sendEmail, emailLayout } from "@/lib/notify";
 import { staffLog } from "@/lib/staff-audit";
 import { HOME_TEXT } from "@/lib/event";
+import { readPhoto } from "@/lib/photo-upload";
 
 const str = (f: FormData, k: string) => { const v = f.get(k); return v == null || v === "" ? null : String(v).trim(); };
 const num = (f: FormData, k: string) => { const v = str(f, k); return v == null ? null : Number(v); };
@@ -164,9 +165,24 @@ export async function deleteSession(id: string) {
 // ---------------- content ----------------
 export async function saveSpeaker(id: string | null, f: FormData) {
   await requirePerm("content");
-  const data = { title: str(f, "title"), name: str(f, "name")!, designation: str(f, "designation"), institution: str(f, "institution"), country: str(f, "country"), bio: str(f, "bio"), topic: str(f, "topic"), photoUrl: str(f, "photoUrl"), linkedin: str(f, "linkedin"), featured: bool(f, "featured"), order: num(f, "order") ?? 0 };
-  if (id) await db.update(s.speakers).set(data).where(eq(s.speakers.id, id)); else await db.insert(s.speakers).values(data);
+  // 11 Dec 2026: a photo can be uploaded and is kept in the database (served by /api/speakers/[id]/photo)
+  const ph = await readPhoto(f.get("photo"));
+  if (ph && "error" in ph) return redirect(`/admin/content?err=photo-${ph.error}${id ? `#sp-${id}` : ""}`);
+  const typedUrl = str(f, "photoUrl");
+  const data = { title: str(f, "title"), name: str(f, "name")!, designation: str(f, "designation"), institution: str(f, "institution"), country: str(f, "country"), bio: str(f, "bio"), topic: str(f, "topic"), photoUrl: f.get("removePhoto") === "on" ? null : typedUrl, linkedin: str(f, "linkedin"), featured: bool(f, "featured"), order: num(f, "order") ?? 0 };
+  let sid = id;
+  if (sid) await db.update(s.speakers).set(data).where(eq(s.speakers.id, sid));
+  else [{ id: sid }] = await db.insert(s.speakers).values(data).returning({ id: s.speakers.id });
+  if (ph) {
+    const row = { mime: ph.mime, data: ph.data, updatedAt: new Date() };
+    await db.insert(s.speakerPhotos).values({ speakerId: sid!, ...row }).onConflictDoUpdate({ target: s.speakerPhotos.speakerId, set: row });
+    await db.update(s.speakers).set({ photoUrl: `/api/speakers/${sid}/photo?v=${ph.version}` }).where(eq(s.speakers.id, sid!));
+  } else if (!data.photoUrl?.startsWith(`/api/speakers/${sid}/photo`)) {
+    // removed, or replaced by a typed web address: the stored photo is no longer used
+    await db.delete(s.speakerPhotos).where(eq(s.speakerPhotos.speakerId, sid!));
+  }
   revalidatePath("/admin/content"); revalidatePath("/", "layout");
+  redirect(`/admin/content?saved=speaker#sp-${sid}`);
 }
 export async function deleteSpeaker(id: string) { await requirePerm("content"); await db.delete(s.speakers).where(eq(s.speakers.id, id)); revalidatePath("/admin/content"); }
 export async function saveMember(id: string | null, f: FormData) {
