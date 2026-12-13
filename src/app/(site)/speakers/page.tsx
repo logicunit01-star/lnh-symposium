@@ -20,7 +20,7 @@ export default async function Speakers({ searchParams }: { searchParams: { previ
   const experts = pv || (page.published && !!ev.programmeReleasedAt) ? guests : [];
   return (
     <>
-      <PageHero eyebrow="Speakers" title={<>Meet the <span className="text-grad-red">experts &amp; speakers</span></>} sub="Guest experts, keynote speakers, panelists and workshop facilitators from Pakistan and abroad." />
+      <PageHero eyebrow="Speakers" title={<>Meet the <span className="text-grad-red">experts &amp; speakers</span></>} sub="Guest experts, speakers, panelists and workshop facilitators from Pakistan and abroad." />
       {experts.length > 0 && (
         <section id="experts" className="container-x mb-16 scroll-mt-28">
           <h2 className="h-display mb-2 text-3xl text-white">Meet the Experts</h2>
