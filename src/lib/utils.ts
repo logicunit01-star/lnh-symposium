@@ -27,8 +27,10 @@ export const randomToken = (bytes = 24) => {
   return Buffer.from(a).toString("base64url");
 };
 export const SESSION_TYPE_LABEL: Record<string, string> = {
-  KEYNOTE: "Keynote", PLENARY: "Plenary", SCIENTIFIC: "Scientific", PANEL: "Panel", WORKSHOP: "Workshop", CEREMONY: "Ceremony", BREAK: "Break",
+  KEYNOTE: "Keynote", PLENARY: "Plenary Session", SCIENTIFIC: "Scientific", PANEL: "Panel", WORKSHOP: "Workshop", CEREMONY: "Ceremony", BREAK: "Break", DEBATE: "Debate",
 };
+/** 14 Dec 2026 (LNH Marketing): debates are panel-type sessions with the DEBATE format; the agenda shows them as their own kind. */
+export const sessionKind = (p: { type: string; sessionFormat?: string | null }) => (p.sessionFormat === "DEBATE" ? "DEBATE" : p.type);
 export const TITLES = ["Prof.", "Assoc. Prof.", "Asst. Prof.", "Lecturer", "Dr.", "Mr.", "Ms.", "Mrs."];
 export const SPECIALTIES = [
   "Anaesthesiology", "Cardiology", "Community Medicine / Public Health", "Dentistry", "Dermatology", "Emergency Medicine", "Endocrinology",

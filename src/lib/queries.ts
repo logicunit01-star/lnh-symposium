@@ -38,12 +38,21 @@ export async function seatsTaken(): Promise<Record<string, number>> {
 }
 
 export async function getSpeakers(featuredOnly = false) {
-  return db.query.speakers.findMany({
-    where: featuredOnly ? eq(s.speakers.featured, true) : undefined,
-    orderBy: [asc(s.speakers.order), asc(s.speakers.name)],
-    with: { sessions: { with: { session: true } } },
-  });
+  const [rows, pub] = await Promise.all([
+    db.query.speakers.findMany({
+      where: featuredOnly ? eq(s.speakers.featured, true) : undefined,
+      orderBy: [asc(s.speakers.order), asc(s.speakers.name)],
+      with: { sessions: { with: { session: true } } },
+    }),
+    // 14 Dec 2026: a speaker card lists only sessions / workshops that are public (same rules as the agenda)
+    db.select({ id: s.sessions.id }).from(s.sessions).where(and(eq(s.sessions.status, "APPROVED"),
+      sql`(not ${s.sessions.proposal} or exists (select 1 from event e where e.programme_released_at is not null))`,
+      sql`${s.sessions.coChairDecision} is distinct from 'CANCEL'`)),
+  ]);
+  const ok = new Set(pub.map((x) => x.id));
+  return rows.map((r) => ({ ...r, sessions: r.sessions.filter((x) => ok.has(x.session.id)).sort((a, b) => +a.session.startsAt - +b.session.startsAt) }));
 }
+export type PublicSpeaker = Awaited<ReturnType<typeof getSpeakers>>[number];
 export async function getCommittee() {
   return db.select().from(s.committee).orderBy(asc(s.committee.order));
 }

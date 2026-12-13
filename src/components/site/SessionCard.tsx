@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { Clock, MapPin, Users, Ticket } from "lucide-react";
 import type { ProgrammeSession } from "@/lib/queries";
-import { cn, fmtDate, fmtTime, pkr, SESSION_TYPE_LABEL } from "@/lib/utils";
+import { cn, fmtDate, fmtTime, pkr, SESSION_TYPE_LABEL, sessionKind } from "@/lib/utils";
 import { Avatar } from "@/components/ui/Avatar";
 import { AddTicket } from "@/components/cart/CartDrawer";
 
 export const TYPE_STYLE: Record<string, string> = {
   KEYNOTE: "bg-lnh-red/15 text-lnh-rose border-lnh-red/30",
-  PLENARY: "bg-lnh-blue/15 text-lnh-sky border-lnh-blue/30",
+  PLENARY: "bg-amber-400/15 text-amber-200 border-amber-300/50",
+  DEBATE: "bg-fuchsia-500/15 text-fuchsia-200 border-fuchsia-400/50",
   SCIENTIFIC: "bg-cyan-400/10 text-cyan-300 border-cyan-400/30",
   PANEL: "bg-violet-400/10 text-violet-300 border-violet-400/30",
   WORKSHOP: "bg-lnh-gold/10 text-lnh-gold border-lnh-gold/30",
@@ -20,11 +21,14 @@ export function SessionCard({ s, taken, early, showDate, cta, href }: { s: Progr
   // Workshops are separate tickets with one price (D1, D2); every other session is covered by the Symposium Pass
   const ws = s.type === "WORKSHOP";
   const fee = s.fee;
+  const kind = sessionKind(s);
+  // 14 Dec 2026 (LNH Marketing): Plenary Session and Debate cards stand out in their own colours
+  const hl = kind === "PLENARY" ? "card-hl card-hl-plenary" : kind === "DEBATE" ? "card-hl card-hl-debate" : "";
   return (
-    <article className="hud group relative flex h-full flex-col overflow-hidden p-6 transition duration-500 hover:-translate-y-1 sm:p-7">
+    <article className={cn("hud group relative flex h-full flex-col overflow-hidden p-6 transition duration-500 hover:-translate-y-1 sm:p-7", hl)}>
       <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-lnh-sky/60 to-transparent opacity-0 transition group-hover:opacity-100" />
       <div className="flex flex-wrap items-center gap-2">
-        <span className={cn("rounded-full border px-3 py-1 text-[10px] font-bold uppercase tracking-widest", TYPE_STYLE[s.type])}>{SESSION_TYPE_LABEL[s.type]}</span>
+        <span className={cn("rounded-full border px-3 py-1 text-[10px] font-bold uppercase tracking-widest", TYPE_STYLE[kind])}>{SESSION_TYPE_LABEL[kind]}</span>
         {s.track && <span className="chip">{s.track}</span>}
       </div>
       <h3 className="mt-4 font-display text-xl font-semibold leading-snug text-white">{href ? <Link href={href} className="hover:text-lnh-sky hover:underline">{s.title}</Link> : s.title}</h3>

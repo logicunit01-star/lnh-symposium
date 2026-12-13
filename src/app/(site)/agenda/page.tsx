@@ -5,11 +5,14 @@ import { PageHero } from "@/components/ui/PageHero";
 import { AgendaTabs } from "./AgendaTabs";
 import { AgendaTools, ItineraryItem } from "./AgendaTools";
 import { SessionCard } from "@/components/site/SessionCard";
-import { cn, fmtDate, fmtTime, SESSION_TYPE_LABEL } from "@/lib/utils";
+import { cn, fmtDate, fmtTime, SESSION_TYPE_LABEL, sessionKind } from "@/lib/utils";
 import { ComingSoon, PreviewNote, staffPreview } from "@/components/site/ComingSoon";
 
 export const metadata = { title: "Agenda", description: "Day-by-day programme of the 9th LNH Symposium: keynotes, plenaries, scientific sessions, panels and pre-conference workshops." };
-const TYPES = ["KEYNOTE", "PLENARY", "SCIENTIFIC", "PANEL", "CEREMONY", "WORKSHOP"];
+// 14 Dec 2026 (LNH Marketing): "Plenary Session" in full, a Debate filter; Plenary Session and Debate are always offered
+const TYPES = ["PLENARY", "DEBATE", "KEYNOTE", "SCIENTIFIC", "PANEL", "CEREMONY", "WORKSHOP"];
+const ALWAYS = ["PLENARY", "DEBATE"];
+const PINNED = ["PLENARY", "DEBATE"];
 
 /** Agenda (release 3): sessions grouped by start time, parallel halls side by side; filters by type and hall (audit P1, P3, P4). */
 export default async function Agenda({ searchParams }: { searchParams: { type?: string; hall?: string; day?: string } }) {
@@ -21,9 +24,9 @@ export default async function Agenda({ searchParams }: { searchParams: { type?: 
   const type = TYPES.includes(String(searchParams.type).toUpperCase()) ? String(searchParams.type).toUpperCase() : "";
   const hall = searchParams.hall ?? "";
   // 11 Dec 2026: only the session types that are actually on the agenda get a filter button (no empty Keynote/Ceremony filters)
-  const shownTypes = TYPES.filter((t) => all.some((p) => p.type === t));
+  const shownTypes = TYPES.filter((t) => ALWAYS.includes(t) || all.some((p) => sessionKind(p) === t));
   const halls = [...new Set(all.filter((p) => p.type !== "BREAK").map((p) => p.hall).filter(Boolean))].sort() as string[];
-  const prog = all.filter((p) => (!type || p.type === type || (p.type === "BREAK" && !hall && !type)) && (!hall || p.hall === hall));
+  const prog = all.filter((p) => (!type || sessionKind(p) === type || (p.type === "BREAK" && !hall && !type)) && (!hall || p.hall === hall));
   const days = [...new Set(all.map((p) => p.day))].sort((a, b) => (a === 0 ? 99 : a) - (b === 0 ? 99 : b));
   const evDays = eventDays(ev);
   const label = (d: number) => d === 0 ? "Workshops" : `Day ${d}`;
@@ -68,16 +71,27 @@ export default async function Agenda({ searchParams }: { searchParams: { type?: 
           </form>
         </nav>
         <AgendaTools csvHref={`/api/agenda/csv${type || hall ? `?${new URLSearchParams({ ...(type ? { type } : {}), ...(hall ? { hall } : {}) })}` : ""}`}
-          items={all.filter((p) => p.type !== "BREAK").map((p) => ({ id: p.id, title: p.title, type: SESSION_TYPE_LABEL[p.type] ?? p.type, hall: p.hall, start: p.startsAt.toISOString(), end: p.endsAt.toISOString(), day: p.day, href: `/${p.type === "WORKSHOP" ? "workshops" : "sessions"}/${p.slug}` }))} />
-        {(type || hall) && <p className="-mt-4 mb-6 text-sm text-slate-300">Showing {type ? SESSION_TYPE_LABEL[type].toLowerCase() + " sessions" : "all sessions"}{hall ? ` in ${hall}` : ""}. <Link href="/agenda" className="text-lnh-sky underline">Clear filters</Link></p>}
+          items={all.filter((p) => p.type !== "BREAK").map((p) => ({ id: p.id, title: p.title, type: SESSION_TYPE_LABEL[sessionKind(p)] ?? p.type, hall: p.hall, start: p.startsAt.toISOString(), end: p.endsAt.toISOString(), day: p.day, href: `/${p.type === "WORKSHOP" ? "workshops" : "sessions"}/${p.slug}` }))} />
+        {(type || hall) && <p className="-mt-4 mb-6 text-sm text-slate-300">Showing {type ? (type === "PLENARY" ? "plenary sessions" : type === "DEBATE" ? "debates" : SESSION_TYPE_LABEL[type].toLowerCase() + " sessions") : "all sessions"}{hall ? ` in ${hall}` : ""}. <Link href="/agenda" className="text-lnh-sky underline">Clear filters</Link></p>}
         <AgendaTabs
           initial={Math.max(0, days.indexOf(type === "WORKSHOP" ? 0 : Number(searchParams.day) || days[0]))}
           tabs={days.map((d) => ({ key: String(d), label: label(d), sub: sub(d) }))}
           panels={days.map((d) => {
             const list = slots(d);
+            // 14 Dec 2026 (LNH Marketing): the day's Plenary Session / Debate are pinned at the top of the day (and stay in their time slot)
+            const pinned = !type && d !== 0 ? prog.filter((p) => p.day === d && PINNED.includes(sessionKind(p))) : [];
             if (!list.length) return <p key={d} className="hud p-8 text-center text-slate-300">Nothing matches these filters on this day. <Link href="/agenda" className="text-lnh-sky underline">Clear filters</Link></p>;
             return (
-              <ol key={d} className="relative space-y-6 border-l border-white/15 pl-6 sm:pl-10">
+              <div key={d}>
+              {pinned.length > 0 && (
+                <section aria-label="Highlights of the day" className="mb-8">
+                  <p className="mono mb-3 text-xs uppercase tracking-[0.2em] text-amber-200">★ Highlights of the day</p>
+                  <div className={cn("grid gap-4", pinned.length > 1 && "md:grid-cols-2")}>
+                    {pinned.map((p) => <SessionCard key={p.id} s={p} taken={taken[p.id]} early={early} href={`/sessions/${p.slug}`} />)}
+                  </div>
+                </section>
+              )}
+              <ol className="relative space-y-6 border-l border-white/15 pl-6 sm:pl-10">
                 {list.map((g) => {
                   const real = g.items.filter((p) => p.type !== "BREAK");
                   return (
@@ -93,6 +107,7 @@ export default async function Agenda({ searchParams }: { searchParams: { type?: 
                   );
                 })}
               </ol>
+              </div>
             );
           })}
         />

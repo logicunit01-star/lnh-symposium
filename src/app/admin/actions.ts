@@ -169,7 +169,7 @@ export async function saveSpeaker(id: string | null, f: FormData) {
   const ph = await readPhoto(f.get("photo"));
   if (ph && "error" in ph) return redirect(`/admin/content?err=photo-${ph.error}${id ? `#sp-${id}` : ""}`);
   const typedUrl = str(f, "photoUrl");
-  const data = { title: str(f, "title"), name: str(f, "name")!, designation: str(f, "designation"), institution: str(f, "institution"), country: str(f, "country"), bio: str(f, "bio"), topic: str(f, "topic"), photoUrl: f.get("removePhoto") === "on" ? null : typedUrl, linkedin: str(f, "linkedin"), featured: bool(f, "featured"), order: num(f, "order") ?? 0 };
+  const data = { title: str(f, "title"), name: str(f, "name")!, designation: str(f, "designation"), institution: str(f, "institution"), country: str(f, "country"), bio: str(f, "bio"), topic: str(f, "topic"), photoUrl: f.get("removePhoto") === "on" ? null : typedUrl, linkedin: str(f, "linkedin"), featured: bool(f, "featured"), order: num(f, "order") ?? 0, degrees: str(f, "degrees") };
   let sid = id;
   if (sid) await db.update(s.speakers).set(data).where(eq(s.speakers.id, sid));
   else [{ id: sid }] = await db.insert(s.speakers).values(data).returning({ id: s.speakers.id });
@@ -180,6 +180,18 @@ export async function saveSpeaker(id: string | null, f: FormData) {
   } else if (!data.photoUrl?.startsWith(`/api/speakers/${sid}/photo`)) {
     // removed, or replaced by a typed web address: the stored photo is no longer used
     await db.delete(s.speakerPhotos).where(eq(s.speakerPhotos.speakerId, sid!));
+  }
+  // 14 Dec 2026: sessions / workshops shown on the speaker card (roles already set on a session are kept)
+  const want = f.getAll("sessionIds").map(String).filter(Boolean);
+  const have = await db.select({ sessionId: s.sessionSpeakers.sessionId }).from(s.sessionSpeakers).where(eq(s.sessionSpeakers.speakerId, sid!));
+  // only approved items are offered in the form, so links to other items are left as they are
+  const cand = have.map((h) => h.sessionId).filter((x) => !want.includes(x));
+  const drop = cand.length ? (await db.select({ id: s.sessions.id }).from(s.sessions).where(and(inArray(s.sessions.id, cand), eq(s.sessions.status, "APPROVED")))).map((x) => x.id) : [];
+  if (drop.length) await db.delete(s.sessionSpeakers).where(and(eq(s.sessionSpeakers.speakerId, sid!), inArray(s.sessionSpeakers.sessionId, drop)));
+  const add = want.filter((x) => !have.some((h) => h.sessionId === x));
+  if (add.length) {
+    const types = await db.select({ id: s.sessions.id, type: s.sessions.type }).from(s.sessions).where(inArray(s.sessions.id, add));
+    if (types.length) await db.insert(s.sessionSpeakers).values(types.map((t) => ({ sessionId: t.id, speakerId: sid!, role: t.type === "WORKSHOP" ? "Facilitator" : "Speaker" })));
   }
   revalidatePath("/admin/content"); revalidatePath("/", "layout");
   redirect(`/admin/content?saved=speaker#sp-${sid}`);

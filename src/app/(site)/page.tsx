@@ -2,11 +2,12 @@ import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Bot, BrainCircuit, CalendarDays, FileText, Images, Network, Play, Sparkles } from "lucide-react";
 import { getEvent, isEarlyBird, eventDays, eventDaysLabel, homeText, GALLERY_DEFAULT, TICKER_DEFAULT } from "@/lib/event";
 import { getProgramme, getSpeakers } from "@/lib/queries";
+import { SpeakerCard } from "@/components/site/SpeakerCard";
+import { SpeakerScroller } from "@/components/site/SpeakerScroller";
 import { fmtDate, fmtTime, SESSION_TYPE_LABEL } from "@/lib/utils";
 import { Countdown } from "@/components/ui/Countdown";
 import { Reveal } from "@/components/ui/Reveal";
 import { SectionHead } from "@/components/ui/SectionHead";
-import { Avatar } from "@/components/ui/Avatar";
 import { NeuralField } from "@/components/ui/NeuralField";
 
 const youtubeId = (u: string) => u.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/)?.[1];
@@ -15,7 +16,8 @@ export default async function Home() {
   const [ev, programme, speakers] = await Promise.all([getEvent(), getProgramme(), getSpeakers()]);
   const early = isEarlyBird(ev);
   const days = eventDays(ev);
-  const featured = speakers.filter((s) => s.featured).slice(0, 6);
+  // 14 Dec 2026 (LNH Marketing): all speakers in one sideways-scrolling row, featured speakers first
+  const rowSpeakers = [...speakers.filter((s) => s.featured), ...speakers.filter((s) => !s.featured)];
   const [, mainB] = ev.mainTheme.includes(":") ? ev.mainTheme.split(/:\s*/) : [ev.mainTheme, ""];
   const ticker = ev.tickerItems.length ? ev.tickerItems : TICKER_DEFAULT;
   const teaser = ev.videos.map(youtubeId).find(Boolean);
@@ -137,25 +139,15 @@ export default async function Home() {
 
       {/* ================= SPEAKERS (hidden until the speakers go live: Event Settings) ================= */}
       {ev.speakersLive && <section className="container-x py-28">
-        <SectionHead eyebrow="Featured speakers" title={<>Voices of the <span className="text-grad-red">new era</span></>}
+        <SectionHead eyebrow="Speakers" title={<>Voices of the <span className="text-grad-red">new era</span></>}
           action={<Link href="/speakers" className="btn-ghost shrink-0">All speakers <ArrowRight className="h-4 w-4" /></Link>} />
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-          {featured.map((s, i) => (
-            <Reveal key={s.id} delay={(i % 3) * 100}>
-              <a href={s.linkedin || "/speakers"} target={s.linkedin ? "_blank" : undefined} rel="noreferrer" className="group relative block overflow-hidden rounded-3xl border border-white/10">
-                <Avatar name={s.name} src={s.photoUrl} className="aspect-[4/5] w-full text-[24px] transition duration-700 group-hover:scale-105 sm:text-[40px]" />
-                <div className="pointer-events-none absolute inset-x-0 top-0 h-1/3 animate-scan bg-gradient-to-b from-transparent via-white/10 to-transparent opacity-0 transition group-hover:opacity-100" />
-                <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/30 to-transparent" />
-                <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6">
-                  <p className="mono hidden text-[10px] uppercase tracking-[0.2em] text-lnh-sky sm:line-clamp-1">{s.institution}</p>
-                  <p className="mt-1 font-display text-lg font-bold text-white sm:text-2xl">{s.title} {s.name}</p>
-                  <p className="mt-1 hidden text-sm text-slate-300 sm:block">{s.topic}</p>
-                </div>
-                <span className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full bg-white/10 text-white opacity-0 backdrop-blur transition group-hover:opacity-100"><ArrowUpRight className="h-4 w-4" /></span>
-              </a>
-            </Reveal>
+        <SpeakerScroller count={rowSpeakers.length}>
+          {rowSpeakers.map((s) => (
+            <div key={s.id} role="listitem" className="w-[78%] shrink-0 snap-start sm:w-[calc((100%-1rem)/2)] lg:w-[calc((100%-2rem)/3)] xl:w-[calc((100%-3rem)/4)]">
+              <SpeakerCard s={s} />
+            </div>
           ))}
-        </div>
+        </SpeakerScroller>
       </section>}
 
       {/* ================= AGENDA PREVIEW ================= */}

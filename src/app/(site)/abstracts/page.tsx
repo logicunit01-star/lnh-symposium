@@ -11,6 +11,7 @@ import { cn, fmtDate, fmtDateTime } from "@/lib/utils";
 import { authorStatus } from "@/lib/abstracts";
 import { SECTION_LIMITS } from "@/lib/scientific";
 import { AbstractForm } from "./AbstractForm";
+import { PosterGuidelines } from "./PosterGuidelines";
 
 export const metadata = { title: "Abstract Submission" };
 export const dynamic = "force-dynamic";
@@ -50,6 +51,7 @@ export default async function Abstracts() {
             <h2 className="mt-4 font-display text-lg font-semibold text-white">Guidelines</h2>
             <ul className="mt-3 list-disc space-y-1.5 pl-4 text-sm text-slate-400">{guidelines.map((x) => <li key={x}>{x}</li>)}</ul>
           </div>
+          <PosterGuidelines startOpen={mine.some((x) => x.presentationPref === "POSTER" || x.acceptedAs === "POSTER")} />
         </aside>
         <div className="space-y-6 lg:col-span-8">
           {mine.length > 0 && (

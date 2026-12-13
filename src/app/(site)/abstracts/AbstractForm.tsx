@@ -1,4 +1,5 @@
 "use client";
+import { POSTER_PREF_EVENT } from "./PosterGuidelines";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Plus, Trash2 } from "lucide-react";
@@ -75,7 +76,7 @@ export function AbstractForm({ wordLimit, departments, account }: {
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           {PREFS.map(([v, l]) => (
             <label key={v} className={cn("cursor-pointer rounded-2xl border p-4 transition", pref === v ? "border-lnh-sky bg-lnh-sky/10" : "border-white/10 hover:border-white/30")}>
-              <input type="radio" name="pref" value={v} checked={pref === v} onChange={() => setPref(v)} className="sr-only" />
+              <input type="radio" name="pref" value={v} checked={pref === v} onChange={() => { setPref(v); window.dispatchEvent(new CustomEvent(POSTER_PREF_EVENT, { detail: v })); }} className="sr-only" />
               <span className="font-semibold text-white">{l}</span>
             </label>
           ))}
