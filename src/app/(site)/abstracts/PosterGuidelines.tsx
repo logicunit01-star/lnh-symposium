@@ -3,7 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import { Download, Presentation } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** 14 Dec 2026 (LNH): technical guidelines for the e-poster, with the template and a sample to download. Opens when the author picks a poster format. */
+/**
+ * 14 Dec 2026 (LNH): technical guidelines for the e-poster, with the template and a sample to download. Hidden until the author
+ * picks "Poster" (or "Either") in the form; always shown to an author whose abstract has been accepted as a poster (they need the template).
+ */
 export const POSTER_PREF_EVENT = "lnh:abstract-pref";
 const RULES: [string, string][] = [
   ["File format", "PDF (1 page recommended)."],
@@ -16,18 +19,21 @@ const RULES: [string, string][] = [
   ["Template", "A template is available to download below if needed."],
 ];
 
-export function PosterGuidelines({ startOpen }: { startOpen?: boolean }) {
-  const [open, setOpen] = useState(!!startOpen);
+export function PosterGuidelines({ always }: { always?: boolean }) {
+  const [show, setShow] = useState(!!always);
+  const [open, setOpen] = useState(true);
   const [flash, setFlash] = useState(false);
   const ref = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const on = (e: Event) => {
       const v = (e as CustomEvent<string>).detail;
-      if (v === "POSTER" || v === "EITHER") { setOpen(true); setFlash(true); setTimeout(() => setFlash(false), 1600); }
+      if (v === "POSTER" || v === "EITHER") { setShow(true); setOpen(true); setFlash(true); setTimeout(() => setFlash(false), 1600); }
+      else if (!always) setShow(false);
     };
     window.addEventListener(POSTER_PREF_EVENT, on);
     return () => window.removeEventListener(POSTER_PREF_EVENT, on);
-  }, []);
+  }, [always]);
+  if (!show) return null;
   return (
     <details ref={ref} id="poster-guidelines" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}
       className={cn("card scroll-mt-28 p-6 transition", flash && "ring-2 ring-lnh-sky")}>

@@ -51,7 +51,7 @@ export default async function Abstracts() {
             <h2 className="mt-4 font-display text-lg font-semibold text-white">Guidelines</h2>
             <ul className="mt-3 list-disc space-y-1.5 pl-4 text-sm text-slate-400">{guidelines.map((x) => <li key={x}>{x}</li>)}</ul>
           </div>
-          <PosterGuidelines startOpen={mine.some((x) => x.presentationPref === "POSTER" || x.acceptedAs === "POSTER")} />
+          <PosterGuidelines always={mine.some((x) => x.status === "ACCEPTED" && x.acceptedAs === "POSTER" && !!x.authorNotifiedAt)} />
         </aside>
         <div className="space-y-6 lg:col-span-8">
           {mine.length > 0 && (
