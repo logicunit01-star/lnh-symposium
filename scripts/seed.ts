@@ -76,6 +76,9 @@ async function main() {
     await db.update(s.event).set({ sessionSlots, agendaTemplates, abstractP1Open, abstractP1Close, abstractP2Open, abstractP2Close, sciLockAt }).where(eq(s.event.id, 1));
   }
   if (!demo) { console.log("Seed complete (no demo content, SEED_DEMO=0)."); return; }
+  // 14 Dec 2026: the sample programme is added once per database. Before, it came back whenever the speakers table was empty
+  // (e.g. on Vercel after loading production data, which has no speakers), bringing back sample Keynote / Ceremony sessions.
+  if (!(await once("demo-content"))) { console.log("Sample content already handled once — skipped."); return; }
   const added = await seedDemoContent(db);
   if (!added) { console.log("Content already present — skipped dummy content."); return; }
   console.log("Seed complete.");
