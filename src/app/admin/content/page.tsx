@@ -6,7 +6,8 @@ import { Avatar } from "@/components/ui/Avatar";
 import { saveSpeaker, deleteSpeaker, saveMember, deleteMember } from "../actions";
 import type { Speaker } from "@/lib/db/schema";
 
-type Opt = { id: string; title: string; type: string; day: number; no: string | null };
+type Opt = { id: string; title: string; type: string; day: number; no: string | null; status: string; dept: string | null };
+const pend = (o: Opt) => (o.status === "APPROVED" ? "" : " (not yet approved)");
 function SpeakerFields({ x, opts = [], linked = [] }: { x?: Speaker; opts?: Opt[]; linked?: string[] }) {
   return (
     <div className="grid gap-3 sm:grid-cols-4">
@@ -30,10 +31,10 @@ function SpeakerFields({ x, opts = [], linked = [] }: { x?: Speaker; opts?: Opt[
       <div className="sm:col-span-4">
         <label className="a-label">Sessions / workshops on the speaker card</label>
         <select name="sessionIds" multiple size={6} defaultValue={linked} className="a-input">
-          <optgroup label="Workshops">{opts.filter((o) => o.type === "WORKSHOP").map((o) => <option key={o.id} value={o.id}>{o.no ? `${o.no} · ` : ""}{o.title}</option>)}</optgroup>
-          <optgroup label="Scientific sessions">{opts.filter((o) => o.type !== "WORKSHOP").map((o) => <option key={o.id} value={o.id}>{o.day ? `Day ${o.day} · ` : ""}{o.title}</option>)}</optgroup>
+          <optgroup label="Workshops">{opts.filter((o) => o.type === "WORKSHOP").map((o) => <option key={o.id} value={o.id}>{o.no ? `${o.no} · ` : ""}{o.title}{pend(o)}</option>)}</optgroup>
+          <optgroup label="Scientific sessions">{opts.filter((o) => o.type !== "WORKSHOP").map((o) => <option key={o.id} value={o.id}>{o.day ? `Day ${o.day} · ` : ""}{o.dept && o.dept !== o.title ? `${o.dept}: ` : ""}{o.title}{pend(o)}</option>)}</optgroup>
         </select>
-        <p className="mt-1 text-xs text-slate-500">Hold Ctrl (Cmd on Mac) to choose more than one. Only approved items are listed; their titles link from the card.</p>
+        <p className="mt-1 text-xs text-slate-500">Hold Ctrl (Cmd on Mac) to choose more than one. Sessions and workshops not yet approved can be linked now; they appear on the speaker card once approved (department sessions: once the programme is released).</p>
       </div>
       <div><label className="a-label">Order</label><input name="order" type="number" defaultValue={x?.order ?? 0} className="a-input" /></div>
       <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" name="featured" defaultChecked={x?.featured} /> Featured on homepage</label>
@@ -47,8 +48,8 @@ export default async function Content({ searchParams }: { searchParams: { saved?
     db.select().from(s.speakers).orderBy(asc(s.speakers.order), asc(s.speakers.name)),
     db.select().from(s.committee).orderBy(asc(s.committee.order)),
     // 14 Dec 2026: approved sessions and workshops a speaker can be linked to (shown on the speaker card)
-    db.select({ id: s.sessions.id, title: s.sessions.title, type: s.sessions.type, day: s.sessions.day, no: s.sessions.workshopNo }).from(s.sessions)
-      .where(and(eq(s.sessions.status, "APPROVED"), ne(s.sessions.type, "BREAK"), sql`${s.sessions.coChairDecision} is distinct from 'CANCEL'`)).orderBy(asc(s.sessions.day), asc(s.sessions.startsAt)),
+    db.select({ id: s.sessions.id, title: s.sessions.title, type: s.sessions.type, day: s.sessions.day, no: s.sessions.workshopNo, status: s.sessions.status, dept: s.sessions.department }).from(s.sessions)
+      .where(and(ne(s.sessions.status, "REJECTED"), ne(s.sessions.type, "BREAK"), sql`${s.sessions.coChairDecision} is distinct from 'CANCEL'`)).orderBy(asc(s.sessions.day), asc(s.sessions.startsAt)),
     db.select({ speakerId: s.sessionSpeakers.speakerId, sessionId: s.sessionSpeakers.sessionId }).from(s.sessionSpeakers),
   ]);
   const linkedOf = (id: string) => links.filter((l) => l.speakerId === id).map((l) => l.sessionId);

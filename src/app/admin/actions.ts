@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { readDetails, saveDetails } from "@/lib/reg-edit";
 import { redirect } from "next/navigation";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { db, schema as s } from "@/lib/db";
 import { requirePerm } from "@/lib/auth";
@@ -184,9 +184,9 @@ export async function saveSpeaker(id: string | null, f: FormData) {
   // 14 Dec 2026: sessions / workshops shown on the speaker card (roles already set on a session are kept)
   const want = f.getAll("sessionIds").map(String).filter(Boolean);
   const have = await db.select({ sessionId: s.sessionSpeakers.sessionId }).from(s.sessionSpeakers).where(eq(s.sessionSpeakers.speakerId, sid!));
-  // only approved items are offered in the form, so links to other items are left as they are
+  // rejected items are not offered in the form, so links to them are left as they are
   const cand = have.map((h) => h.sessionId).filter((x) => !want.includes(x));
-  const drop = cand.length ? (await db.select({ id: s.sessions.id }).from(s.sessions).where(and(inArray(s.sessions.id, cand), eq(s.sessions.status, "APPROVED")))).map((x) => x.id) : [];
+  const drop = cand.length ? (await db.select({ id: s.sessions.id }).from(s.sessions).where(and(inArray(s.sessions.id, cand), ne(s.sessions.status, "REJECTED")))).map((x) => x.id) : [];
   if (drop.length) await db.delete(s.sessionSpeakers).where(and(eq(s.sessionSpeakers.speakerId, sid!), inArray(s.sessionSpeakers.sessionId, drop)));
   const add = want.filter((x) => !have.some((h) => h.sessionId === x));
   if (add.length) {
