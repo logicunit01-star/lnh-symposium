@@ -10,7 +10,8 @@ import { ComingSoon, PreviewNote, staffPreview } from "@/components/site/ComingS
 
 export const metadata = { title: "Agenda", description: "Day-by-day programme of the 9th LNH Symposium: keynotes, plenaries, scientific sessions, panels and pre-conference workshops." };
 // 14 Dec 2026 (LNH Marketing): "Plenary Session" in full, a Debate filter; Plenary Session and Debate are always offered
-const TYPES = ["PLENARY", "DEBATE", "KEYNOTE", "SCIENTIFIC", "PANEL", "CEREMONY", "WORKSHOP"];
+// 14 Dec 2026: no Keynote or Ceremony filters (such sessions still show under "All types")
+const TYPES = ["PLENARY", "DEBATE", "SCIENTIFIC", "PANEL", "WORKSHOP"];
 const ALWAYS = ["PLENARY", "DEBATE"];
 const PINNED = ["PLENARY", "DEBATE"];
 
