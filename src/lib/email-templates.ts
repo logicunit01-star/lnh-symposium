@@ -581,7 +581,7 @@ Thank you for participating in the **{{event_name}}**. Your certificate of parti
     subject: "Workshop certificate: {{workshop}}",
     body: `Dear {{name}},
 
-Thank you for attending **{{workshop}}** and for your feedback. Your workshop certificate (No. **{{certificate_no}}**) is ready to download.`,
+Thank you for attending **{{workshop}}** and for your feedback. Your workshop certificate is ready to download.`,
     buttonLabel: "Download certificate",
   },
   WORKSHOP_FEEDBACK_REQUEST: {

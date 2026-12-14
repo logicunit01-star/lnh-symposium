@@ -237,6 +237,44 @@ export async function certificatePdf(p: { name: string; certificateNo: string; e
   return doc.save();
 }
 
+/**
+ * 14 Dec 2026 (LNH): workshop certificate on LNH's approved design (assets/certificates/workshop-certificate.jpg, A4 landscape).
+ * Only the participant's name and the workshop title are printed, on the two lines of the design. No certificate number, no QR.
+ */
+export async function workshopCertificatePdf(p: { name: string; workshop: string }) {
+  const W = 842, H = 595; // the design is 1600 x 1130 px, the same proportions as A4 landscape
+  const [bg, bold] = await Promise.all([
+    readFile(path.join(process.cwd(), "assets", "certificates", "workshop-certificate.jpg")),
+    readFile(path.join(process.cwd(), "assets", "flyer", "DMSans_700Bold.ttf")),
+  ]);
+  const doc = await PDFDocument.create();
+  doc.registerFontkit(fontkit);
+  doc.setTitle(`Workshop certificate - ${safe(p.name)}`);
+  const page = doc.addPage([W, H]);
+  page.drawImage(await doc.embedJpg(bg), { x: 0, y: 0, width: W, height: H });
+  const fb = await doc.embedFont(bold);
+  // the design's lines run from x 316 to 1284 px (of 1600); y in px from the top
+  const px = (v: number) => (v * W) / 1600, py = (v: number) => H - (v * H) / 1130;
+  const left = px(316), width = px(1284 - 316), cx = left + width / 2;
+  const fit = (t: string, font: PDFFont, max: number, min: number) => { let s = max; while (s > min && font.widthOfTextAtSize(t, s) > width) s -= 0.5; return s; };
+  const centre = (t: string, y: number, size: number, font: PDFFont) => page.drawText(t, { x: cx - font.widthOfTextAtSize(t, size) / 2, y, size, font, color: NAVY });
+  // name on the first line (just above it)
+  const name = safe(p.name).trim();
+  centre(name, py(692), fit(name, fb, 24, 12), fb);
+  // workshop title on the second line: one line, or two lines in a smaller size
+  const title = safe(p.workshop).trim();
+  let size = 17;
+  let lines = [title];
+  if (fb.widthOfTextAtSize(title, size) > width) {
+    size = 14;
+    lines = wrap(title, fb, size, width);
+    while (lines.length > 2 && size > 9) { size -= 0.5; lines = wrap(title, fb, size, width); }
+    lines = lines.slice(0, 2);
+  }
+  if (lines.length === 1) centre(lines[0], py(812), size, fb);
+  else { centre(lines[0], py(785), size, fb); centre(lines[1], py(812), size, fb); }
+  return doc.save();
+}
 
 // ---------- Flyer template (9th LNH Symposium poster; Marketing spec, 30 Oct 2026) ----------
 // DM Sans, 1080 x 1350 (social media portrait, also the base for workshop standees). Fonts are embedded in full (not subset)

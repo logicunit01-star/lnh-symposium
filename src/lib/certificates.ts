@@ -4,7 +4,7 @@ import { and, eq, inArray, isNull, isNotNull, or } from "drizzle-orm";
 import { db, schema as s } from "./db";
 import { nextNumber, pad } from "./counters";
 import { getEvent, editionYear } from "./event";
-import { certificatePdf } from "./pdf";
+import { certificatePdf, workshopCertificatePdf } from "./pdf";
 import { sendEmail, emailLayout, sendSms } from "./notify";
 import { appUrl, fmtDate } from "./utils";
 
@@ -70,12 +70,9 @@ export async function maybeIssueWorkshopCert(itemId: string, opts: { notify?: bo
 export async function workshopCertificateFor(itemId: string, token: string) {
   const it = await db.query.registrationItems.findFirst({ where: eq(s.registrationItems.id, itemId), with: { session: true, registration: true } });
   if (!it?.certNo || it.registration.accessToken !== token) return null;
-  const ev = await getEvent(), r = it.registration, w = it.session;
-  const dates = w.days > 1 ? `${fmtDate(w.startsAt, { day: "numeric", month: "long" })} - ${fmtDate(w.endsAt)}` : fmtDate(w.startsAt);
-  const pdf = await certificatePdf({
-    name: `${r.title} ${r.firstName} ${r.lastName}`, certificateNo: it.certNo, eventName: ev.name, theme: ev.theme, dates,
-    items: [`Workshop: ${w.title}`],
-  });
+  const r = it.registration, w = it.session;
+  // 14 Dec 2026 (LNH): the approved workshop certificate design; name and workshop only (the number stays in the portal for records)
+  const pdf = await workshopCertificatePdf({ name: `${r.title} ${r.firstName} ${r.lastName}`, workshop: w.title });
   return { pdf, no: it.certNo };
 }
 
