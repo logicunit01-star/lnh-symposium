@@ -119,6 +119,8 @@ export async function registrationPdf(r: RegForPdf, ev: { name: string; theme: s
   if (!awaiting && (r.hasPass ?? true)) { await idCardPage(doc, r, ev, f, b); await idCardBack(doc, r, f, b); }
   // one page per workshop ticket, each with its own QR (release 3, D4)
   if (!awaiting) for (const it of [...r.items].sort((x, z) => +x.session.startsAt - +z.session.startsAt)) await ticketPage(doc, r, it, f, b);
+  // 14 Dec 2026: workshop-only registrations have no ID card, so their feedback QR comes on its own page after the tickets
+  if (!awaiting && !(r.hasPass ?? true) && r.items.length) await idCardBack(doc, r, f, b, true);
   return doc.save();
 }
 
@@ -157,22 +159,22 @@ async function idCardPage(doc: PDFDocument, r: RegForPdf, ev: { name: string }, 
 
 /** Back of the ID card (4 x 6 in): the session feedback QR (Dashboard Instructions, revised 06-11-2026:
  *  "Remove Feedback QR code from dashboard, it will be added on the back of the attendee's registration ID card"). */
-async function idCardBack(doc: PDFDocument, r: RegForPdf, f: PDFFont, b: PDFFont) {
+async function idCardBack(doc: PDFDocument, r: RegForPdf, f: PDFFont, b: PDFFont, workshopOnly = false) {
   const W = 288, H = 432;
   const p = doc.addPage([W, H]);
   p.drawRectangle({ x: 0, y: H - 70, width: W, height: 70, color: NAVY });
   p.drawRectangle({ x: 0, y: H - 74, width: W, height: 4, color: RED });
   const c = (t: string, y: number, size: number, font: PDFFont, color = INK) => p.drawText(t, { x: (W - font.widthOfTextAtSize(t, size)) / 2, y, size, font, color });
-  c("ID CARD - BACK", H - 30, 9, b, rgb(0.75, 0.82, 1));
+  c(workshopOnly ? "WORKSHOP FEEDBACK" : "ID CARD - BACK", H - 30, 9, b, rgb(0.75, 0.82, 1));
   c("Your feedback matters", H - 52, 13, b, rgb(1, 1, 1));
   // 17 Nov 2026: the participant's own feedback page (only their workshops), not the list of every session and workshop
   const q = await qrPng(doc, `${appUrl()}/feedback?t=${encodeURIComponent(r.accessToken)}`);
   p.drawImage(q, { x: (W - 160) / 2, y: 150, width: 160, height: 160 });
-  c("Session feedback", 132, 11, b, NAVY);
-  c("Scan to rate the sessions and workshops", 114, 8.5, f, GREY);
-  c("you attended. It takes under a minute.", 102, 8.5, f, GREY);
+  c(workshopOnly ? "Workshop feedback" : "Session feedback", 132, 11, b, NAVY);
+  c(workshopOnly ? "Scan after your workshop to rate it." : "Scan to rate the sessions and workshops", 114, 8.5, f, GREY);
+  c(workshopOnly ? "Your certificate follows your feedback." : "you attended. It takes under a minute.", 102, 8.5, f, GREY);
   c(safe(`${appUrl().replace(/^https?:\/\//, "")}/feedback`), 70, 8, f, BLUE);
-  c("Please wear your ID card at all times on campus.", 28, 7.5, f, GREY);
+  c(workshopOnly ? "Keep this page with your workshop ticket(s)." : "Please wear your ID card at all times on campus.", 28, 7.5, f, GREY);
 }
 
 /** Workshop ticket (4 x 6 in): one per workshop, with the ticket's own QR for that workshop's door. */
