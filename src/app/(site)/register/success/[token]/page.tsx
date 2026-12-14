@@ -12,7 +12,9 @@ import { qrPayload, ticketPayload } from "@/lib/qr-payload";
 import { workshopCertUrl } from "@/lib/certificates";
 
 export const metadata = { title: "Your tickets", robots: { index: false } };
-const qrOpts = { margin: 1, width: 260, color: { dark: "#040B1E", light: "#ffffff" } };
+// 14 Dec 2026: on-screen entry QR codes did not scan in the light theme: "bg-white" turns navy there (theme colours), so the
+// dark frame sat right against the code. The codes now carry their own wide white border (4 modules) and are shown larger.
+const qrOpts = { margin: 4, width: 576, errorCorrectionLevel: "L" as const, color: { dark: "#000000", light: "#ffffff" } };
 
 /** E-ticket page (registration redesign, release 3): a Symposium Pass card and one card per workshop ticket, each with its own QR (D4). */
 export default async function Success({ params, searchParams }: { params: { token: string }; searchParams: { paid?: string; failed?: string; pending?: string } }) {
@@ -28,7 +30,7 @@ export default async function Success({ params, searchParams }: { params: { toke
   const passQr = r.hasPass && confirmed ? await QRCode.toDataURL(qrPayload(r), qrOpts) : null;
   const ticketQrs = !confirmed ? [] : await Promise.all(items.map((i) => QRCode.toDataURL(ticketPayload(r, i), qrOpts)));
   // SC feedback: separate QR codes for the Scientific Agenda and the e-abstract book
-  const [qrAgenda, qrBook] = await Promise.all([`${appUrl()}/agenda`, `${appUrl()}/abstracts/book`].map((u) => QRCode.toDataURL(u, { margin: 1, width: 200, color: { dark: "#232667", light: "#ffffff" } })));
+  const [qrAgenda, qrBook] = await Promise.all([`${appUrl()}/agenda`, `${appUrl()}/abstracts/book`].map((u) => QRCode.toDataURL(u, { margin: 2, width: 200, color: { dark: "#232667", light: "#ffffff" } })));
   const prov = await provider();
   const status = confirmed ? ["Confirmed", "bg-emerald-400/15 text-emerald-300"] : rejected ? ["Not approved", "bg-rose-400/15 text-rose-300"] : awaiting ? ["Awaiting approval", "bg-sky-400/15 text-sky-300"] : ["Saved, not paid", "bg-amber-400/15 text-amber-300"];
   const ics = `/api/registrations/${r.accessToken}/ics`;
@@ -72,7 +74,7 @@ export default async function Success({ params, searchParams }: { params: { toke
               {r.regType === "PARTICIPANT" && <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-200"><Utensils className="h-4 w-4" />Banquet passes: {banquetTotal(r)}{r.banquetQty ? ` (1 included + ${r.banquetQty} extra)` : " (included)"}</p>}
               <p className="mono mt-3 text-sm text-slate-300">Pass {r.regNo}</p>
             </div>
-            {passQr && <div className="text-center"><img src={passQr} alt={`Symposium Registration QR code ${r.regNo}`} className="mx-auto h-40 w-40 rounded-2xl bg-white p-2" /><p className="mt-2 text-xs text-slate-300">Show at the symposium entrance</p></div>}
+            {passQr && <div className="text-center"><img src={passQr} alt={`Symposium Registration QR code ${r.regNo}`} className="mx-auto h-72 w-72 max-w-full rounded-lg bg-[#ffffff] [image-rendering:pixelated]" /><p className="mt-2 text-xs text-slate-300">Show at the symposium entrance</p></div>}
           </article>
         )}
 
@@ -93,7 +95,7 @@ export default async function Success({ params, searchParams }: { params: { toke
                 {confirmed && !i.certNo && i.session.startsAt <= new Date() && (i.attendedAt || i.verifiedAt) && <a href={`/feedback/${i.session.slug}?t=${encodeURIComponent(r.accessToken)}`} className="mt-3 inline-flex min-h-[44px] items-center gap-1.5 text-sm text-lnh-sky underline">Give feedback{i.verifiedAt ? " to get your certificate" : ""}</a>}
               </div>
             </div>
-            {ticketQrs[n] && <div className="text-center"><img src={ticketQrs[n]} alt={`Workshop registration QR code ${i.ticketNo ?? ""}`} className="mx-auto h-40 w-40 rounded-2xl bg-white p-2" /><p className="mt-2 text-xs text-slate-300">Show at the workshop door</p></div>}
+            {ticketQrs[n] && <div className="text-center"><img src={ticketQrs[n]} alt={`Workshop registration QR code ${i.ticketNo ?? ""}`} className="mx-auto h-72 w-72 max-w-full rounded-lg bg-[#ffffff] [image-rendering:pixelated]" /><p className="mt-2 text-xs text-slate-300">Show at the workshop door</p></div>}
           </article>
         ))}
 
@@ -111,7 +113,7 @@ export default async function Success({ params, searchParams }: { params: { toke
           <div className="grid gap-4 sm:grid-cols-2">
             {[[qrAgenda, "Scientific Agenda", "/agenda"], [qrBook, "e-Abstract book", "/abstracts/book"]].map(([src, label, href]) => (
               <a key={href} href={href} className="flex items-center gap-4 rounded-2xl border border-white/10 p-4 hover:border-white/30">
-                <img src={src} alt={`QR code: ${label}`} className="h-24 w-24 rounded-xl bg-white p-1.5" />
+                <img src={src} alt={`QR code: ${label}`} className="h-24 w-24 rounded-xl bg-[#ffffff] p-1.5" />
                 <span><span className="block font-semibold text-white">{label}</span><span className="text-xs text-slate-300">Scan or tap to open. Also printed on your ID card.</span></span>
               </a>
             ))}
