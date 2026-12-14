@@ -3,15 +3,15 @@ import { listDepartments } from "@/lib/departments";
 import { asc, desc, eq } from "drizzle-orm";
 import { BookOpen, CalendarClock, FileText, ShieldCheck } from "lucide-react";
 import { db, schema as s } from "@/lib/db";
-import { getEvent, abstractWindow } from "@/lib/event";
+import { getEvent, abstractWindow, homeText, textLines } from "@/lib/event";
 import { currentAccount } from "@/lib/account";
 import { PageHero } from "@/components/ui/PageHero";
 import { Alert } from "@/components/ui/Field";
 import { cn, fmtDate, fmtDateTime } from "@/lib/utils";
 import { authorStatus } from "@/lib/abstracts";
-import { SECTION_LIMITS } from "@/lib/scientific";
 import { AbstractForm } from "./AbstractForm";
 import { PosterGuidelines } from "./PosterGuidelines";
+import { SubmitPanel } from "./SubmitPanel";
 
 export const metadata = { title: "Abstract Submission" };
 export const dynamic = "force-dynamic";
@@ -22,16 +22,8 @@ export default async function Abstracts() {
   const a = await currentAccount();
   const depts = (await listDepartments()).map((name) => ({ name }));
   const mine = a ? await db.select().from(s.abstracts).where(eq(s.abstracts.accountId, a.id)).orderBy(desc(s.abstracts.createdAt)) : [];
-  const O = SECTION_LIMITS.ORIGINAL, C = SECTION_LIMITS.CASE;
-  const guidelines = [
-    "Original research or case reports / case series.",
-    `Maximum 300 words in total, excluding title, authors and affiliations; title maximum 35 words.`,
-    `Original research: Introduction (including objectives/purpose) ${O.background}, Methods ${O.methods}, Results ${O.results}, Conclusion ${O.conclusion} words.`,
-    `Case report / series: Introduction (including objectives/purpose) ${C.background}, Case report / series ${C.cases} words.`,
-    "3 to 5 keywords; co-authors are optional (up to 6, with affiliations).",
-    "Each abstract gets an ID and an instant confirmation email. Duplicate titles are not accepted.",
-    "The presenting author must register for the symposium.",
-  ];
+  // 14 Dec 2026 (LNH): headings and points come from Event settings (built-in wording when empty)
+  const t = homeText(ev);
   return (
     <>
       <PageHero eyebrow="Call for abstracts" title={<>Abstract <span className="text-grad">submission</span></>}
@@ -48,16 +40,16 @@ export default async function Abstracts() {
         <aside className="space-y-4 lg:col-span-4">
           <div className="card p-6">
             <FileText className="h-6 w-6 text-lnh-rose" />
-            <h2 className="mt-4 font-display text-lg font-semibold text-white">Guidelines</h2>
-            <ul className="mt-3 list-disc space-y-1.5 pl-4 text-sm text-slate-400">{guidelines.map((x) => <li key={x}>{x}</li>)}</ul>
+            <h2 className="mt-4 font-display text-lg font-semibold text-white">{t.abstractGuidelinesTitle}</h2>
+            <ul className="mt-3 list-disc space-y-1.5 pl-4 text-sm text-slate-400">{textLines(t.abstractGuidelines).map((x, i) => <li key={i}>{x}</li>)}</ul>
           </div>
-          <PosterGuidelines />
+          <PosterGuidelines title={t.posterGuidelinesTitle} intro={t.posterGuidelinesIntro} points={textLines(t.posterGuidelines)} outro={t.posterGuidelinesOutro} />
         </aside>
         <div className="space-y-6 lg:col-span-8">
           {mine.length > 0 && (
             <div id="my-abstracts" className="hud scroll-mt-28 p-6">
               <div className="flex flex-wrap items-center justify-between gap-2"><p className="mono text-xs uppercase tracking-[0.2em] text-slate-400">My abstracts · status</p>
-                {w === "OPEN" && <a href="#submit-abstract" className="text-sm font-semibold text-lnh-sky underline">Submit another abstract</a>}</div>
+              </div>
               <ul className="mt-3 divide-y divide-white/10">{mine.map((x) => {
                 const st = authorStatus(x);
                 return (
@@ -80,8 +72,8 @@ export default async function Abstracts() {
                   <Link href="/account?next=/abstracts" className="btn-ghost">Sign in</Link>
                 </div>
               </div>
-            ) : <div id="submit-abstract" className="scroll-mt-28"><AbstractForm wordLimit={ev.abstractWordLimit} departments={depts.map((d) => d.name)}
-                account={{ title: a.title, name: `${a.firstName} ${a.lastName}`, email: a.email, phone: a.phone, institution: a.institution ?? "", designation: a.designation ?? "", city: a.city ?? "" }} /></div>}
+            ) : <SubmitPanel hasAbstracts={mine.length > 0}><AbstractForm wordLimit={ev.abstractWordLimit} departments={depts.map((d) => d.name)}
+                account={{ title: a.title, name: `${a.firstName} ${a.lastName}`, email: a.email, phone: a.phone, institution: a.institution ?? "", designation: a.designation ?? "", city: a.city ?? "" }} /></SubmitPanel>}
         </div>
       </div>
     </>

@@ -4,8 +4,9 @@ import { Download, Presentation } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
- * 14 Dec 2026 (LNH): technical guidelines for the e-poster, always shown under the abstract guidelines (like them), with the
- * template and a sample to download. Picking "Poster" or "Either" in the form briefly highlights the card.
+ * 14 Dec 2026 (LNH): technical guidelines for the ePoster, always shown under the abstract guidelines (like them), with the
+ * PowerPoint template and a JPEG sample to download. Wording comes from Event settings. Picking "Poster" or "Either" in the form
+ * briefly highlights the card.
  */
 export const POSTER_PREF_EVENT = "lnh:abstract-pref";
 const RULES: [string, string][] = [
@@ -19,7 +20,7 @@ const RULES: [string, string][] = [
   ["Template", "A template is available to download below if needed."],
 ];
 
-export function PosterGuidelines() {
+export function PosterGuidelines({ title, intro, points, outro }: { title: string; intro: string; points: string[]; outro: string }) {
   const [flash, setFlash] = useState(false);
   useEffect(() => {
     const on = (e: Event) => {
@@ -32,14 +33,15 @@ export function PosterGuidelines() {
   return (
     <div id="poster-guidelines" className={cn("card scroll-mt-28 p-6 transition", flash && "ring-2 ring-lnh-sky")}>
       <Presentation className="h-6 w-6 text-lnh-sky" />
-      <h2 className="mt-4 font-display text-lg font-semibold text-white">Technical guidelines for poster submission</h2>
-      <p className="mt-3 text-sm text-slate-300">Please submit the e-poster as a PDF file in landscape format, following these guidelines, once your abstract for poster presentation is approved.</p>
-      <ol className="mt-3 list-decimal space-y-1.5 pl-4 text-sm text-slate-400">
-        {RULES.map(([k, v]) => <li key={k}><span className="font-semibold text-slate-200">{k}:</span> {v}</li>)}
-      </ol>
+      <h2 className="mt-4 font-display text-lg font-semibold text-white">{title}</h2>
+      {intro && <p className="mt-3 text-sm text-slate-300">{intro}</p>}
+      <ul className="mt-3 list-disc space-y-1.5 pl-4 text-sm text-slate-400">
+        {points.map((x, i) => { const m = x.match(/^([^:]{2,40}):\s*(.+)$/); return <li key={i}>{m ? <><span className="font-semibold text-slate-200">{m[1]}:</span> {m[2]}</> : x}</li>; })}
+      </ul>
+      {outro && <p className="mt-3 text-sm text-slate-300">{outro}</p>}
       <div className="mt-5 space-y-2">
-        <a href="/abstracts/lnh-symposium-eposter-template.pptx" download className="btn-ghost btn-sm w-full justify-start"><Download className="h-4 w-4" />E-poster template (PowerPoint, 16:9)</a>
-        <a href="/abstracts/lnh-symposium-eposter-sample.pdf" download className="btn-ghost btn-sm w-full justify-start"><Download className="h-4 w-4" />Sample e-poster (PDF)</a>
+        <a href="/abstracts/lnh-symposium-eposter-template.pptx" download className="btn-ghost btn-sm w-full justify-start"><Download className="h-4 w-4" />ePoster template (PowerPoint, 16:9)</a>
+        <a href="/abstracts/lnh-symposium-eposter-sample.jpg" download className="btn-ghost btn-sm w-full justify-start"><Download className="h-4 w-4" />ePoster sample (JPEG)</a>
       </div>
     </div>
   );

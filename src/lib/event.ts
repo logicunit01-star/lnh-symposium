@@ -1,6 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import { cache } from "react";
 import { db, schema as s } from "./db";
+import { SECTION_LIMITS } from "./scientific";
 
 /** Homepage defaults (homepage changes 11.11.2026) until the admin edits them in Event Settings. */
 export const TICKER_DEFAULT = ["Avail Early-Bird Registration Discount", "Register Now", "Submit Your Abstract Online", "Pre-Symposium Workshops Coming Soon"]; // 20 Nov 2026
@@ -53,7 +54,34 @@ export const HOME_TEXT = {
   frontiersEyebrow: "Three days · three frontiers", frontiersTitle: "One theme.", frontiersHighlight: "Three frontiers.",
   frontiersSub: "Shaping the new era of healthcare, explored through the technologies reshaping how hospitals diagnose, operate and deliver care.",
   glanceEyebrow: "At a glance", glanceTitle: "Three Days of", glanceHighlight: "Insights & Innovation", // 20 Nov 2026
+  // 14 Dec 2026 (LNH): Abstracts page guidelines, editable in Event settings. Lists: one point per line ("Label: text" shows the label in bold).
+  abstractGuidelinesTitle: "Abstract Guidelines",
+  abstractGuidelines: [
+    "Original research or case reports / case series.",
+    "Maximum 300 words in total, excluding title, authors and affiliations; title maximum 35 words.",
+    `Original research: Introduction (including objectives/purpose) ${SECTION_LIMITS.ORIGINAL.background}, Methods ${SECTION_LIMITS.ORIGINAL.methods}, Results ${SECTION_LIMITS.ORIGINAL.results}, Conclusion ${SECTION_LIMITS.ORIGINAL.conclusion} words.`,
+    `Case report / series: Introduction (including objectives/purpose) ${SECTION_LIMITS.CASE.background}, Case report / series ${SECTION_LIMITS.CASE.cases} words.`,
+    "3 to 5 keywords; co-authors are optional (up to 6, with affiliations).",
+    "Each abstract gets an ID and an instant confirmation email. Duplicate titles are not accepted.",
+    "The presenting author must register for the symposium.",
+  ].join("\n"),
+  posterGuidelinesTitle: "Technical Guidelines for Poster Submission",
+  posterGuidelinesIntro: "Please submit your ePoster as both a PowerPoint file and a JPEG file, adhering to the following:",
+  posterGuidelines: [
+    "File Format: Single PowerPoint slide + JPEG",
+    "Orientation: 16:9 Landscape format",
+    "Restrictions: Hyperlinks, animations, animated images, and embedded videos are not allowed",
+    "QR Codes: May be included",
+    "Readability: Use large, legible fonts. Use dark-colored text on a white or pastel background for clear visibility from a distance",
+    "Image & Table Quality: Minimum resolution of 200 dpi for all images and tables",
+    "Layout: Avoid overlapping objects and layers, as only the final visible state will be displayed",
+    "Template: A sample poster template is available for download below for your reference",
+  ].join("\n"),
+  posterGuidelinesOutro: "Please review these guidelines carefully and ensure your ePoster complies with all specified requirements before submission.",
 } as const;
+/** Settings fields that hold a list or a paragraph (longer limit than the 300-character headings). */
+export const LONG_TEXT_KEYS: readonly string[] = ["abstractGuidelines", "posterGuidelines", "posterGuidelinesIntro", "posterGuidelinesOutro"];
+export const textLines = (t: string) => t.split(/\r?\n/).map((l) => l.replace(/^\s*[-•∙*]\s*/, "").trim()).filter(Boolean);
 export type HomeTextKey = keyof typeof HOME_TEXT;
 export const homeText = (e: { homeText?: Partial<Record<string, string>> | null }) =>
   Object.fromEntries(Object.entries(HOME_TEXT).map(([k, v]) => [k, e.homeText?.[k]?.trim() || v])) as Record<HomeTextKey, string>;
