@@ -13,6 +13,7 @@ import { sendEmail, emailLayout } from "@/lib/notify";
 import { staffLog } from "@/lib/staff-audit";
 import { HOME_TEXT, LONG_TEXT_KEYS } from "@/lib/event";
 import { readPhoto } from "@/lib/photo-upload";
+import { checkinScope } from "@/lib/attendance";
 
 const str = (f: FormData, k: string) => { const v = f.get(k); return v == null || v === "" ? null : String(v).trim(); };
 const num = (f: FormData, k: string) => { const v = str(f, k); return v == null ? null : Number(v); };
@@ -96,16 +97,24 @@ const backTo = async (from: string | undefined, id: string, q: string) => {
   redirect(`/admin/checkin?q=${encodeURIComponent(r?.regNo ?? "")}&${q}`);
 };
 export async function regCheckIn(id: string, undo = false, from?: string) {
-  await requirePerm("checkin");
+  const u = await requirePerm("checkin");
+  // 16 Dec 2026: symposium entry is for the global check-in roles only (not department Heads / focal persons)
+  if ((await checkinScope(u)).departments) throw new Error("Not allowed");
   // audit 16 Nov 2026: the server checks payment, approval and the symposium registration, not only the button
   if (!undo) { const b = await entryBlock(id, true); if (b) await backTo(from, id, `err=${b}`); }
   await db.update(s.registrations).set({ checkedInAt: undo ? null : new Date() }).where(eq(s.registrations.id, id));
   revalidatePath("/admin/checkin"); revalidatePath(`/admin/registrations/${id}`);
 }
 export async function itemAttend(itemId: string, undo = false, from?: string) {
-  await requirePerm("checkin");
+  const u = await requirePerm("checkin");
   const [it0] = await db.select().from(s.registrationItems).where(eq(s.registrationItems.id, itemId));
   if (!it0) return;
+  // 16 Dec 2026: a Head / focal person admits only to their own department's workshops
+  const scope = await checkinScope(u);
+  if (scope.departments) {
+    const [w] = await db.select({ department: s.sessions.department, type: s.sessions.type }).from(s.sessions).where(eq(s.sessions.id, it0.sessionId));
+    if (!w || w.type !== "WORKSHOP" || !scope.departments.includes(w.department ?? "")) throw new Error("Not allowed");
+  }
   if (!undo) { const b = await entryBlock(it0.registrationId, false); if (b) await backTo(from, it0.registrationId, `err=${b}`); }
   // workshop attendance only: it no longer checks the person in to the symposium
   await db.update(s.registrationItems).set({ attendedAt: undo ? null : new Date() }).where(eq(s.registrationItems.id, itemId));

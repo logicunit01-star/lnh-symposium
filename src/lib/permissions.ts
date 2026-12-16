@@ -68,11 +68,12 @@ export type DeptRole = (typeof DEPT_ROLES)[number];
 export const DEPT_ROLE_LABEL: Record<DeptRole, string> = { HEAD: "Head of Department", COORDINATOR: "Coordinator", FOCAL_PERSON: "Focal person (attendance)" };
 export const DEPT_ROLE_PERMS: Record<DeptRole, Perm[]> = {
   // department portal: workshops, abstract review, session agenda, guest approvals, session flyer approval
-  HEAD: ["workshops", "workshops.submit", "dept.abstracts", "dept.sessions", "dept.guests", "dept.flyers"],
+  // 16 Dec 2026: the Head also confirms attendance and admits participants at the check-in desk (own department's workshops only)
+  HEAD: ["workshops", "workshops.submit", "dept.abstracts", "dept.sessions", "dept.guests", "dept.flyers", "attendance", "checkin"],
   // helps the Head: workshop requests, session agenda and flyers; no abstract decisions or guest approvals
   COORDINATOR: ["workshops", "workshops.submit", "dept.sessions", "dept.flyers"],
   // N5: confirms workshop attendance online (own department only); one active per department
-  FOCAL_PERSON: ["attendance"],
+  FOCAL_PERSON: ["attendance", "checkin"],
 };
 export type Membership = { department: string; role: DeptRole };
 
