@@ -42,8 +42,8 @@ export default async function InvitePage({ params, searchParams }: { params: { t
             ) : (
               <form action={respond.bind(null, params.token)} className="space-y-3 pt-2">
                 {presenter && <ul className="space-y-2 text-sm text-slate-300">
-                  <li><b className="text-white">CONFIRMED:</b> I accept the invitation, I am available on the date and time above, and I will attend and present in person.</li>
-                  <li><b className="text-white">NOT AVAILABLE:</b> I am unable to present at the scheduled date and time.</li>
+                  <li><b className="text-white">CONFIRMED:</b> I accept the invitation, I am available, and I will attend and present in person.</li>
+                  <li><b className="text-white">NOT AVAILABLE:</b> I am unable to present.</li>
                 </ul>}
                 <textarea name="note" rows={presenter ? 3 : 2} placeholder={presenter ? "If not available, provide the details." : "Message to the secretariat (optional)"} className="input" />
                 <div className="flex flex-wrap gap-3">
