@@ -14,6 +14,7 @@ const ITEMS: { href: string; label: string; I: any; p: Perm | Perm[] }[] = [
   { href: "/admin/workshops", label: "Workshop Programme", I: ClipboardCheck, p: "workshops" },
   { href: "/admin/venues", label: "Venues & Map", I: MapPinned, p: "venues" },
   { href: "/admin/attendance", label: "Workshop Attendance", I: UserCheck, p: "attendance" },
+  { href: "/admin/participants", label: "Workshop Participants", I: Users, p: "participants" },
   { href: "/admin/sessions", label: "Sessions & Programme", I: CalendarRange, p: "sessions" },
   { href: "/admin/dept", label: "My Department", I: Building2, p: ["dept.abstracts", "dept.sessions", "dept.flyers", "dept.guests"] },
   { href: "/admin/dept/abstracts", label: "Abstract Review", I: FileText, p: "dept.abstracts" },

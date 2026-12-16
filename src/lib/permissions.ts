@@ -11,6 +11,10 @@ export type Perm =
   | "emails" | "volunteers"
   // N5 (13 Nov): workshop attendance verification by the department focal person
   | "attendance"
+  // 16 Dec 2026: Workshop participants list (all workshops, filters, CSV / Excel / PDF)
+  | "participants"
+  // 16 Dec 2026: money on the Overview (revenue collected, outstanding): Super Admin, Admin, Secretariat only
+  | "finance"
   // PayPro switch and credentials: Super Admin only (14 Nov 2026)
   | "payments"
   // Email settings (mailboxes, delivery mode, sender of each notification): Super Admin and Admin (14 Nov 2026)
@@ -26,7 +30,7 @@ export type Perm =
 
 const WP: Perm[] = ["workshops", "workshops.all", "workshops.submit", "workshops.edit", "workshops.review", "venues"];
 const SCI: Perm[] = ["programme", "programme.edit", "programme.approve", "invitations", "departments"];
-const ALL: Perm[] = [...SCI, "flyers", "catering", "dashboard", "registrations", "registrations.edit", "checkin", "sessions", "sessions.edit", "abstracts", "abstracts.review", "feedback", "content", "settings", "users", "messages", "notifications", "certificates", "emails", "volunteers", "attendance", "notify.depts", ...WP];
+const ALL: Perm[] = [...SCI, "flyers", "catering", "dashboard", "registrations", "registrations.edit", "checkin", "sessions", "sessions.edit", "abstracts", "abstracts.review", "feedback", "content", "settings", "users", "messages", "notifications", "certificates", "emails", "volunteers", "attendance", "participants", "finance", "notify.depts", ...WP];
 
 /**
  * Note (SC feedback, 29 Oct 2026): abstract accept / reject / return decisions are made only in the HOD (department) portal.
@@ -58,6 +62,9 @@ export const ROLE_PERMS: Record<string, Perm[]> = {
   FACILITATION_CHAIR: ["volunteers"],
   REGISTRATION_DESK: ["dashboard", "registrations", "registrations.edit", "checkin", "sessions", "messages", "workshops", "workshops.all", "registrations.export"],
   VIEWER: ["dashboard", "registrations", "sessions", "feedback", "workshops", "workshops.all"],
+  // 16 Dec 2026: Manager: views registrations (symposium / workshop filters, details), check-in desk, workshop attendance,
+  // workshop participants with filters, CSV / Excel / PDF exports. Cannot edit registrations or payments.
+  MANAGER: ["dashboard", "registrations", "registrations.export", "checkin", "attendance", "participants"],
 };
 /**
  * Department roles (15 Nov 2026): a user belongs to any number of departments, with one role in each.
@@ -93,7 +100,7 @@ export const can = (who: Who, p: Perm) => {
 export const ROLE_LABEL: Record<string, string> = {
   SUPER_ADMIN: "Super Admin", ADMIN: "Admin", SCIENTIFIC_COMMITTEE: "Scientific Committee", REGISTRATION_DESK: "Registration Desk", VIEWER: "Viewer",
   WP_CHAIR: "WP Committee Co-Chair", WP_MEMBER: "WP Committee Member", HOD: "Department login (HOD)", SC_CHAIR: "Scientific Committee Chair", SECRETARIAT: "Symposium Secretariat", MARKETING: "Marketing (flyer review)", CATERING: "Food department (read only)",
-  FACILITATION_CHAIR: "Chairperson, Facilitation Committee", DEPARTMENT: "Department staff only (no global access)",
+  FACILITATION_CHAIR: "Chairperson, Facilitation Committee", MANAGER: "Manager (registrations, check-in, attendance)", DEPARTMENT: "Department staff only (no global access)",
 };
 /** One line per permission, for the Users & Roles screen. */
 export const PERM_LABEL: Record<Perm, string> = {
@@ -105,7 +112,7 @@ export const PERM_LABEL: Record<Perm, string> = {
   "dept.abstracts": "Department: abstract review", "dept.sessions": "Department: session agenda", "dept.guests": "Department: guest approvals", "dept.flyers": "Department: session flyers",
   programme: "Scientific programme (view)", "programme.edit": "Edit programme", "programme.approve": "Approve and release programme", invitations: "Invitations",
   departments: "Departments and department logins", flyers: "Workshop flyer review", catering: "Catering headcounts", emails: "Email templates and schedule",
-  volunteers: "Volunteer approvals", attendance: "Workshop attendance", payments: "PayPro settings", mail: "Email settings", messaging: "WhatsApp & SMS settings",
+  volunteers: "Volunteer approvals", attendance: "Workshop attendance", participants: "Workshop participants", finance: "Revenue on the Overview", payments: "PayPro settings", mail: "Email settings", messaging: "WhatsApp & SMS settings",
   "abstracts.final": "Final decision on abstracts (overrides the department)", "registrations.export": "Download registration lists (with ID card numbers)",
 };
 /** Roles that may edit and finalise a scientific session after the department deadline. */

@@ -228,3 +228,43 @@ export async function sessionsReportPdf(rows: SessionReport[], o: { eventName: s
   footers(c);
   return c.doc.save();
 }
+
+/**
+ * 16 Dec 2026: a plain table as an A4-landscape PDF (registrations and workshop participants exports).
+ * Columns get widths in proportion to w; text wraps inside the cell; the header row repeats on every page.
+ */
+export async function tablePdf(o: { title: string; sub: string; kpis?: [string, string][]; cols: { h: string; w: number }[]; rows: string[][] }) {
+  const c = await start([842, 595], o.title, o.sub);
+  const { M, W } = c;
+  if (o.kpis?.length) {
+    const kw = (W - 2 * M) / o.kpis.length;
+    o.kpis.forEach(([l, v], i) => {
+      const x = M + i * kw;
+      c.page.drawRectangle({ x, y: c.y - 34, width: kw - 8, height: 38, color: SHADE });
+      c.page.drawText(safe(l.toUpperCase()), { x: x + 8, y: c.y - 9, size: 7, font: c.bold, color: GREY });
+      c.page.drawText(safe(v), { x: x + 8, y: c.y - 26, size: 12, font: c.bold, color: INK });
+    });
+    c.y -= 52;
+  }
+  const scale = (W - 2 * M) / o.cols.reduce((a, x) => a + x.w, 0);
+  const widths = o.cols.map((x) => x.w * scale);
+  const head = () => {
+    c.page.drawRectangle({ x: M, y: c.y - 16, width: W - 2 * M, height: 18, color: NAVY });
+    let x = M; o.cols.forEach((col, k) => { c.page.drawText(safe(col.h), { x: x + 4, y: c.y - 11, size: 7.5, font: c.bold, color: rgb(1, 1, 1) }); x += widths[k]; });
+    c.y -= 20;
+  };
+  head();
+  o.rows.forEach((row, i) => {
+    const cells = row.map((t, k) => wrap(t ?? "", k === 0 ? c.bold : c.reg, 7.5, widths[k] - 8).slice(0, 6));
+    const h = Math.max(1, ...cells.map((x) => x.length)) * 9.5 + 8;
+    if (c.y - h < 34) { newPage(c); head(); }
+    if (i % 2) c.page.drawRectangle({ x: M, y: c.y - h + 2, width: W - 2 * M, height: h, color: SHADE });
+    let x = M;
+    cells.forEach((lines, k) => { lines.forEach((ln, j) => c.page.drawText(ln, { x: x + 4, y: c.y - 9 - j * 9.5, size: 7.5, font: k === 0 ? c.bold : c.reg, color: INK })); x += widths[k]; });
+    c.y -= h;
+    c.page.drawLine({ start: { x: M, y: c.y + 2 }, end: { x: W - M, y: c.y + 2 }, thickness: 0.4, color: LINE });
+  });
+  if (!o.rows.length) c.page.drawText("Nothing matches this filter.", { x: M, y: c.y - 14, size: 10, font: c.reg, color: GREY });
+  footers(c);
+  return c.doc.save();
+}

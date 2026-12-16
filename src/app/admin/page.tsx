@@ -53,8 +53,9 @@ export default async function Overview({ searchParams }: { searchParams: { denie
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Registrations" value={tot.n} sub={`${st.PAID ?? 0} paid · ${st.PENDING ?? 0} pending · ${st.WAIVED ?? 0} waived`} />
-        <Stat label="Revenue collected" value={pkr(tot.revenue)} sub={`${pkr(tot.outstanding)} outstanding`} accent="green" />
-        <Stat label="Abstracts" value={absTotal} sub={absByStatus.map((a) => `${a.n} ${a.k.toLowerCase().replace("_", " ")}`).join(" · ") || "None yet"} accent="red" />
+        {/* 16 Dec 2026: money only for roles with "finance" (Super Admin, Admin, Secretariat); abstracts only for abstract roles */}
+        {can(user, "finance") && <Stat label="Revenue collected" value={pkr(tot.revenue)} sub={`${pkr(tot.outstanding)} outstanding`} accent="green" />}
+        {can(user, "abstracts") && <Stat label="Abstracts" value={absTotal} sub={absByStatus.map((a) => `${a.n} ${a.k.toLowerCase().replace("_", " ")}`).join(" · ") || "None yet"} accent="red" />}
         <Stat label="Checked in / feedback" value={`${tot.checkedIn} / ${fb.n}`} sub={fb.n ? `Avg. session rating ${fb.avg} / 5` : "No feedback yet"} accent="amber" />
       </div>
 
@@ -81,7 +82,7 @@ export default async function Overview({ searchParams }: { searchParams: { denie
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        <div className="a-card overflow-hidden lg:col-span-2">
+        <div className={`a-card overflow-hidden ${can(user, "registrations") ? "lg:col-span-2" : "lg:col-span-3"}`}>
           <div className="flex items-center justify-between px-5 py-4"><p className="text-sm font-semibold text-slate-700">Session & workshop capacity</p><Link href="/admin/sessions" className="text-xs font-semibold text-lnh-blue">All sessions →</Link></div>
           <table className="a-table">
             <thead><tr><th>Session</th><th>Type</th><th>Seats</th></tr></thead>
@@ -90,6 +91,8 @@ export default async function Overview({ searchParams }: { searchParams: { denie
             ))}</tbody>
           </table>
         </div>
+        {/* names and payment status of the latest registrations: only for roles that may see registrations */}
+        {can(user, "registrations") && (
         <div className="a-card overflow-hidden">
           <div className="flex items-center justify-between px-5 py-4"><p className="text-sm font-semibold text-slate-700">Latest registrations</p><Link href="/admin/registrations" className="text-xs font-semibold text-lnh-blue">View all →</Link></div>
           <ul className="divide-y divide-slate-100">
@@ -102,6 +105,7 @@ export default async function Overview({ searchParams }: { searchParams: { denie
             {!recent.length && <li className="px-5 py-8 text-center text-sm text-slate-400">No registrations yet</li>}
           </ul>
         </div>
+        )}
       </div>
     </>
   );

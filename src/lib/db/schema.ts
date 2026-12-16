@@ -759,7 +759,7 @@ export type Session = typeof sessions.$inferSelect;
 export type Speaker = typeof speakers.$inferSelect;
 export type Registration = typeof registrations.$inferSelect;
 export type EventSettings = typeof event.$inferSelect;
-export type Role = Exclude<(typeof roleEnum.enumValues)[number], "HOD" | "FOCAL_PERSON"> | "DEPARTMENT"; // users.role is text since 0022
+export type Role = Exclude<(typeof roleEnum.enumValues)[number], "HOD" | "FOCAL_PERSON"> | "DEPARTMENT" | "MANAGER"; // users.role is text since 0022
 
 export type Account = typeof accounts.$inferSelect;
 export type Abstract = typeof abstracts.$inferSelect;
