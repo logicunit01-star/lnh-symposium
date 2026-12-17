@@ -98,7 +98,8 @@ export function OnsiteForm({ cats, items, procPct, banquet }: { cats: Cat[]; ite
               <input type="radio" name="payment" value={v} checked={pay === v} onChange={() => setPay(v)} className="sr-only" />{l}</label>
           ))}
         </div>
-        {(pay === "CASH" || pay === "CARD") && <div><label className="a-label">Receipt no. (optional)</label><input name="receipt" className="a-input" /></div>}
+        {(pay === "CASH" || pay === "CARD") && <div><label className="a-label">Receipt no. *</label><input name="receipt" required minLength={3} className="a-input" />{err("receipt")}</div>}
+        {fe.allowDuplicate && <label className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"><input type="checkbox" name="allowDuplicate" className="mt-0.5" />Different person: register anyway (I have checked the existing registration)</label>}
         <dl className="space-y-1 border-t border-slate-100 pt-3 text-sm">
           <div className="flex justify-between"><dt className="text-slate-500">Subtotal</dt><dd>{pkr(sub)}</dd></div>
           {procPct > 0 && <div className="flex justify-between"><dt className="text-slate-500">Tax & processing ({procPct}%)</dt><dd>{pkr(total - sub)}</dd></div>}

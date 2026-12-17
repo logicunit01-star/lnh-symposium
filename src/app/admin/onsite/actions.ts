@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db, schema as s } from "@/lib/db";
 import { requirePerm } from "@/lib/auth";
-import { createRegistration, registrationInput, CapacityError, sendRegistrationNotice } from "@/lib/registration";
+import { createRegistration, registrationInput, CapacityError, DuplicateError, sendRegistrationNotice } from "@/lib/registration";
 import { staffLog } from "@/lib/staff-audit";
 import { markPaidManually } from "@/lib/payments";
 
@@ -35,12 +35,15 @@ export async function onsiteRegister(_: DeskResult, f: FormData): Promise<DeskRe
   let regId: string;
   try {
     const pay0 = g("payment");
-    const r = await createRegistration(p.data, { silent: pay0 === "CASH" || pay0 === "CARD" || pay0 === "WAIVED" });
+    // 17 Dec 2026: a cash / card payment at the desk needs its receipt number
+    if ((pay0 === "CASH" || pay0 === "CARD") && g("receipt").length < 3) return { error: "Enter the receipt number for this cash / card payment.", fields: { receipt: "Required for cash / card" } };
+    const r = await createRegistration(p.data, { silent: pay0 === "CASH" || pay0 === "CARD" || pay0 === "WAIVED", allowDuplicate: f.get("allowDuplicate") === "on" });
     regId = r.id;
   } catch (e: any) {
+    if (e instanceof DuplicateError) return { error: `${e.message} Search it in Check-in or Registrations. Only if this is a different person, tick "Different person: register anyway" and submit again.`, fields: { allowDuplicate: "Check the existing registration first" } };
     return { error: e instanceof CapacityError ? e.message : e?.message || "Could not register." };
   }
-  await db.update(s.registrations).set({ employeeId: employeeId || null, source: "ONSITE", notes: `Registered at the desk by ${u.name}` }).where(eq(s.registrations.id, regId));
+  await db.update(s.registrations).set({ employeeId: employeeId || null, source: "ONSITE", notes: `Registered at the desk by ${u.name}${f.get("allowDuplicate") === "on" ? " (duplicate check overridden: confirmed a different person)" : ""}` }).where(eq(s.registrations.id, regId));
   const pay = g("payment");
   const [reg] = await db.select({ regNo: s.registrations.regNo }).from(s.registrations).where(eq(s.registrations.id, regId));
   const target = { id: regId, label: `Registration ${reg?.regNo ?? regId}` };

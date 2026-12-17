@@ -28,6 +28,8 @@ export async function regMarkPaid(id: string, f: FormData) {
   // a second click (or a colleague at the same time) must not record a second payment or send the confirmation twice
   if (!r || r.st === "PAID" || r.st === "WAIVED") redirect(`/admin/registrations/${id}?err=already`);
   const method = str(f, "method") || "Cash at desk", ref = str(f, "ref");
+  // 17 Dec 2026: every manual payment needs its receipt / transfer reference, so it can be traced
+  if (!ref || ref.length < 3) redirect(`/admin/registrations/${id}?err=receipt`);
   await markPaidManually(id, method, ref || undefined, `${me.name} (${me.email})`);
   await staffLog(me, await regLabel(id), "Marked paid", `${method}${ref ? `, ref ${ref}` : ""}`);
   revalidatePath(`/admin/registrations/${id}`);

@@ -34,12 +34,13 @@ export default async function Participants({ searchParams }: { searchParams: Rec
     <>
       <PageTitle title="Workshop participants" sub={`${n} ticket${n === 1 ? "" : "s"} · ${k.paid} paid / waived · ${k.door} admitted at the door · ${k.confirmed} attendance confirmed · ${k.cert} certificates`}
         actions={<><a href={exp("csv")} className="a-btn-ghost">Export CSV</a><a href={exp("xlsx")} className="a-btn-ghost">Excel</a><a href={exp("pdf")} className="a-btn-ghost">PDF</a></>} />
-      <form className="a-card mb-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_auto_auto_auto_auto_auto]">
+      <form className="a-card mb-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_auto_auto_auto_auto_auto_auto]">
         <input name="q" defaultValue={f.q} placeholder="Search name, reg / ticket no., email, phone, institution…" className="a-input" />
         <select name="ws" defaultValue={f.ws ?? ""} className="a-input max-w-xs" aria-label="Workshop"><option value="">All workshops</option>{workshops.map((w) => <option key={w.id} value={w.id}>{w.no ? `${w.no} · ` : ""}{w.title.slice(0, 60)}</option>)}</select>
         <select name="dept" defaultValue={f.dept ?? ""} className="a-input max-w-[14rem]" aria-label="Department"><option value="">All departments</option>{depts.filter((d) => d.d).map((d) => <option key={d.d!}>{d.d}</option>)}</select>
         <select name="pay" defaultValue={f.pay ?? ""} className="a-input" aria-label="Payment">{PAY_OPTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         <select name="att" defaultValue={f.att ?? ""} className="a-input" aria-label="Attendance">{ATT_OPTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+        <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="dup" value="1" defaultChecked={!!f.dup} />Possible duplicates</label>
         <button className="a-btn-primary">Filter</button>
       </form>
       <div className="a-card overflow-x-auto">
@@ -61,7 +62,7 @@ export default async function Participants({ searchParams }: { searchParams: Rec
             ))}
           </tbody>
         </table>
-        {!rows.length && <Empty>No workshop tickets match these filters.</Empty>}
+        {!rows.length && <Empty>{f.dup ? "No duplicate tickets found." : "No workshop tickets match these filters."}</Empty>}
         <Pager page={page} pages={Math.ceil(n / PER)} base={`/admin/participants${fq ? `?${fq}` : ""}`} />
       </div>
     </>

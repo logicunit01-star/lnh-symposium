@@ -16,7 +16,7 @@ export async function GET(req: Request) {
   const fmt = sp.get("format");
   if (fmt === "pdf") {
     const ws = f.ws ? list[0]?.w : null;
-    const sub = [ws ? `${ws.no ?? ""} ${ws.title}`.trim() : f.ws ? "One workshop" : "", f.dept, PAY_OPTS.find(([v]) => v === (f.pay ?? ""))?.[1], ATT_OPTS.find(([v]) => v === (f.att ?? ""))?.[1], f.q ? `"${f.q}"` : ""]
+    const sub = [ws ? `${ws.no ?? ""} ${ws.title}`.trim() : f.ws ? "One workshop" : "", f.dept, PAY_OPTS.find(([v]) => v === (f.pay ?? ""))?.[1], ATT_OPTS.find(([v]) => v === (f.att ?? ""))?.[1], f.q ? `"${f.q}"` : "", f.dup ? "Possible duplicates" : ""]
       .filter((x) => x && !x.startsWith("Any")).join(" · ");
     const pdf = await tablePdf({
       title: "9th LNH Symposium: workshop participants", sub: sub || "All workshops",

@@ -9,7 +9,7 @@ import { fmtDateTime, pkr } from "@/lib/utils";
 import { regMarkPaid, regSetStatus, regResend, regNotes, regCheckIn, itemAttend, payResolve } from "../../actions";
 
 const FLAG: Record<string, string> = { DUPLICATE: "Second payment: refund.", LATE: "Paid after cancellation, no seat free: refund or move.", SHORT: "Paid less than the fee." };
-const ERR: Record<string, string> = { unpaid: "Payment pending: record the payment before checking in.", approval: "This guest / volunteer registration has not been approved.", nopass: "No Symposium Registration: workshop tickets only.", notfound: "Registration not found.", already: "This registration is already paid or waived.", status: "That change is not possible for the current payment status." };
+const ERR: Record<string, string> = { unpaid: "Payment pending: record the payment before checking in.", approval: "This guest / volunteer registration has not been approved.", nopass: "No Symposium Registration: workshop tickets only.", notfound: "Registration not found.", already: "This registration is already paid or waived.", status: "That change is not possible for the current payment status.", receipt: "Enter the receipt / transfer reference to record a manual payment." };
 export default async function RegDetail({ params, searchParams }: { params: { id: string }; searchParams: { err?: string } }) {
   const u = await requirePerm("registrations");
   const r = await loadRegistration({ id: params.id });
@@ -81,7 +81,7 @@ export default async function RegDetail({ params, searchParams }: { params: { id
               <form action={regMarkPaid.bind(null, r.id)} className="mt-4 space-y-2 border-t border-slate-100 pt-4">
                 <p className="text-xs font-semibold text-slate-600">Record manual payment</p>
                 <select name="method" className="a-input"><option>Cash at desk</option><option>Bank transfer</option><option>Cheque</option><option>Card at desk</option></select>
-                <input name="ref" placeholder="Receipt / transfer reference" className="a-input" />
+                <input name="ref" required minLength={3} placeholder="Receipt / transfer reference (required)" className="a-input" />
                 <button className="a-btn-primary w-full">Mark as paid & notify</button>
               </form>
             )}

@@ -66,7 +66,26 @@ export async function delegateStatus(accountId: string) {
   return { primary, pass, orders: regs };
 }
 
-export async function createRegistration(input: RegistrationInput, opts: { accountId?: string; processingFee?: boolean; silent?: boolean } = {}) {
+export class DuplicateError extends Error {}
+
+/**
+ * 17 Dec 2026: the same person is recognised by email OR mobile number across ALL live registrations (any account,
+ * online or at the desk). Returns their live registrations and the workshop tickets they hold.
+ */
+export async function personHoldings(tx: Pick<typeof db, "select">, email: string, phone: string) {
+  const digits = (phone || "").replace(/\D/g, "").slice(-10);
+  const byPhone = digits.length >= 10 ? sql` or right(regexp_replace(${s.registrations.phone}, '[^0-9]', '', 'g'), 10) = ${digits}` : sql``;
+  const regs = await tx.select({ id: s.registrations.id, regNo: s.registrations.regNo, hasPass: s.registrations.hasPass }).from(s.registrations).where(and(
+    inArray(s.registrations.paymentStatus, ["PENDING", "PAID", "WAIVED"]),
+    sql`(lower(${s.registrations.email}) = ${email.trim().toLowerCase()}${byPhone})`,
+  ));
+  const items = regs.length ? await tx.select({ sessionId: s.registrationItems.sessionId, ticketNo: s.registrationItems.ticketNo, title: s.sessions.title, regNo: s.registrations.regNo })
+    .from(s.registrationItems).innerJoin(s.registrations, eq(s.registrations.id, s.registrationItems.registrationId)).innerJoin(s.sessions, eq(s.sessions.id, s.registrationItems.sessionId))
+    .where(inArray(s.registrationItems.registrationId, regs.map((r) => r.id))) : [];
+  return { regs, items };
+}
+
+export async function createRegistration(input: RegistrationInput, opts: { accountId?: string; processingFee?: boolean; silent?: boolean; allowDuplicate?: boolean } = {}) {
   const ev = await getEvent();
   if (!ev.registrationOpen) throw new Error("Registration is currently closed.");
   const early = isEarlyBird(ev);
@@ -104,6 +123,15 @@ export async function createRegistration(input: RegistrationInput, opts: { accou
         .innerJoin(s.registrations, eq(s.registrations.id, s.registrationItems.registrationId)).innerJoin(s.sessions, eq(s.sessions.id, s.registrationItems.sessionId))
         .where(and(eq(s.registrations.accountId, opts.accountId), inArray(s.registrations.paymentStatus, [...LIVE]), inArray(s.registrationItems.sessionId, ids)));
       if (dup.length) throw new Error(`You already have a ticket for "${dup[0].t}". Remove it to continue.`);
+    }
+    // 17 Dec 2026: the same person (email or mobile) may not hold a second Symposium Registration or a second ticket for the
+    // same workshop, whichever account or desk made the first one. Desk staff can override after checking.
+    if (!opts.allowDuplicate) {
+      const h = await personHoldings(tx, input.email, input.phone);
+      const pass = wantPass ? h.regs.find((r) => r.hasPass) : undefined;
+      if (pass) throw new DuplicateError(`This email or mobile number already has a Symposium Registration (${pass.regNo}). Please open that registration (My Registration) instead of registering again.`);
+      const same = h.items.find((i) => ids.includes(i.sessionId));
+      if (same) throw new DuplicateError(`This email or mobile number already has a ticket for "${same.title}" (${same.ticketNo ?? same.regNo}). Please open that registration instead of registering again.`);
     }
     for (const x of sess) {
       if (x.capacity == null) continue;
