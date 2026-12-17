@@ -2,7 +2,7 @@ import "server-only";
 import type { ProgrammeSession } from "./queries";
 import { SESSION_TYPE_LABEL, sessionKind } from "./utils";
 
-/** 17 Dec 2026: the plain items used by "Happening now" (homepage strip) and the Now & Next venue screen (/now). */
+/** 17 Dec 2026: the plain items used by the homepage "Happening now" strip (18 Dec: the /now screen was removed). */
 export type NowItem = { id: string; title: string; kind: string; label: string; hall: string; start: string; end: string; href: string; people: string };
 export const nowItems = (all: ProgrammeSession[]): NowItem[] => all.map((p) => {
   const kind = sessionKind(p);

@@ -72,7 +72,7 @@ export default async function Agenda({ searchParams }: { searchParams: { type?: 
           </form>
         </nav>
         <AgendaTools csvHref={`/api/agenda/csv${type || hall ? `?${new URLSearchParams({ ...(type ? { type } : {}), ...(hall ? { hall } : {}) })}` : ""}`}
-          items={all.filter((p) => p.type !== "BREAK").map((p) => ({ id: p.id, title: p.title, type: SESSION_TYPE_LABEL[sessionKind(p)] ?? p.type, hall: p.hall, start: p.startsAt.toISOString(), end: p.endsAt.toISOString(), day: p.day, href: `/${p.type === "WORKSHOP" ? "workshops" : "sessions"}/${p.slug}` }))} />
+          items={all.filter((p) => p.type !== "BREAK").map((p) => ({ id: p.id, title: p.title, type: SESSION_TYPE_LABEL[sessionKind(p)] ?? p.type, hall: p.hall, start: p.startsAt.toISOString(), end: p.endsAt.toISOString(), day: p.day, href: `/${p.type === "WORKSHOP" ? "workshops" : "sessions"}/${p.slug}`, people: p.speakers.slice(0, 3).map(({ speaker }) => [speaker.title, speaker.name].filter(Boolean).join(" ")).join(", ") }))} />
         {(type || hall) && <p className="-mt-4 mb-6 text-sm text-slate-300">Showing {type ? (type === "PLENARY" ? "plenary sessions" : type === "DEBATE" ? "debates" : SESSION_TYPE_LABEL[type].toLowerCase() + " sessions") : "all sessions"}{hall ? ` in ${hall}` : ""}. <Link href="/agenda" className="text-lnh-sky underline">Clear filters</Link></p>}
         <AgendaTabs
           initial={Math.max(0, days.indexOf(type === "WORKSHOP" ? 0 : Number(searchParams.day) || days[0]))}

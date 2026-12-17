@@ -99,9 +99,6 @@ export default async function Home() {
         <div className="mono absolute bottom-6 left-1/2 hidden -translate-x-1/2 text-[10px] uppercase tracking-[0.4em] text-slate-500 sm:block">Scroll ↓</div>
       </section>
 
-      {/* 17 Dec 2026: what is running right now (only while something is on, and only once the agenda is live) */}
-      {ev.agendaLive && <HappeningNow items={nowItems(programme).filter((i) => i.kind !== "BREAK")} />}
-
       {/* ================= MARQUEE ================= */}
       <section className="relative -mx-4 -rotate-1 overflow-hidden border-y border-white/10 bg-gradient-to-r from-lnh-red via-[#b3122a] to-lnh-red py-5">
         <div className="flex w-max animate-marquee gap-10 whitespace-nowrap font-display text-2xl font-bold uppercase tracking-tight text-white sm:text-3xl">
@@ -112,6 +109,9 @@ export default async function Home() {
           )}
         </div>
       </section>
+
+      {/* 17 Dec 2026: what is running right now (only while something is on, and only once the agenda is live); 18 Dec: below the ticker */}
+      {ev.agendaLive && <HappeningNow items={nowItems(programme).filter((i) => i.kind !== "BREAK")} />}
 
       {/* ================= PILLARS ================= */}
       <section className="circuit relative py-28">
