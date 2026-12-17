@@ -50,6 +50,8 @@ export default async function WorkshopConsole({ searchParams }: { searchParams: 
           <a href={`/api/admin/workshops/pdf${exportQ}`} className="a-btn-ghost" title="The workshops in the current filter, with date, venue, director, registrations, fee and status"><Download className="h-4 w-4" />Export PDF</a>
           {/* 29 Nov 2026 (LNH): Excel wherever a PDF report can be downloaded */}
           <a href={`/api/admin/workshops/pdf${exportQ ? `${exportQ}&` : "?"}format=xlsx`} className="a-btn-ghost" title="The same report as an Excel workbook"><FileSpreadsheet className="h-4 w-4" />Export Excel</a>
+          {/* 17 Dec 2026 (Workshop Chair): one row per participant with capacity, registered, empty, payment and attendance */}
+          <a href={`/api/admin/workshops/participants-report${exportQ}`} className="a-btn-ghost" title="Every participant of the workshops in the current filter: workshop no., date, capacity, registered, empty seats, reg no., name, institution, phone, email, payment status and attendance"><FileSpreadsheet className="h-4 w-4" />Participants report (Excel)</a>
         </>} />
       <WpTabs active="dash" pending={k.pendingNew + k.pendingRevision} canSubmit={can(u, "workshops.submit")} canVenues={can(u, "venues")} canCheckin={can(u, "checkin")} />
       {searchParams.denied && <p className="mb-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">You don’t have access to that section.</p>}
