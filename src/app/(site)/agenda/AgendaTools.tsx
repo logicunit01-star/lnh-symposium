@@ -35,7 +35,7 @@ export function AgendaTools({ items, csvHref }: { items: AgendaItem[]; csvHref: 
     <div className="mb-8 space-y-4">
       {live.length > 0 && (
         <div className="hud p-4" aria-live="polite">
-          <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-emerald-300"><Radio className="h-4 w-4 animate-pulse" />Happening now</p>
+          <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-emerald-300"><Radio className="h-4 w-4 animate-pulse" />Happening now<a href="/now" className="ml-auto text-xs font-semibold normal-case tracking-normal text-lnh-sky underline">Now &amp; Next screen</a></p>
           <ul className="mt-2 grid gap-2 sm:grid-cols-2">{live.map((i) => (
             <li key={i.id}><a href={i.href} className="block rounded-xl border border-white/10 px-3 py-2 hover:border-lnh-sky"><span className="font-semibold text-white">{i.title}</span><span className="block text-xs text-slate-300">{i.hall} · until {pkTime(i.end)}</span></a></li>
           ))}</ul>

@@ -4,6 +4,8 @@ import { getEvent, isEarlyBird, eventDays, eventDaysLabel, homeText, GALLERY_DEF
 import { getProgramme, getSpeakers } from "@/lib/queries";
 import { SpeakerCard } from "@/components/site/SpeakerCard";
 import { SpeakerScroller } from "@/components/site/SpeakerScroller";
+import { HappeningNow } from "@/components/site/HappeningNow";
+import { nowItems } from "@/lib/now-items";
 import { fmtDate, fmtTime, SESSION_TYPE_LABEL } from "@/lib/utils";
 import { Countdown } from "@/components/ui/Countdown";
 import { Reveal } from "@/components/ui/Reveal";
@@ -96,6 +98,9 @@ export default async function Home() {
         </div>
         <div className="mono absolute bottom-6 left-1/2 hidden -translate-x-1/2 text-[10px] uppercase tracking-[0.4em] text-slate-500 sm:block">Scroll ↓</div>
       </section>
+
+      {/* 17 Dec 2026: what is running right now (only while something is on, and only once the agenda is live) */}
+      {ev.agendaLive && <HappeningNow items={nowItems(programme).filter((i) => i.kind !== "BREAK")} />}
 
       {/* ================= MARQUEE ================= */}
       <section className="relative -mx-4 -rotate-1 overflow-hidden border-y border-white/10 bg-gradient-to-r from-lnh-red via-[#b3122a] to-lnh-red py-5">
