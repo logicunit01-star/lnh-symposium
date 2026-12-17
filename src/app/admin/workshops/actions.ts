@@ -298,6 +298,9 @@ export async function messageWorkshopParticipants(workshopId: string, f: FormDat
   const { wpWorkshops } = await import("@/lib/wp");
   const row = (await wpWorkshops(await staffScope(u))).find((r) => r.w.id === workshopId);
   if (!row || row.w.status !== "APPROVED") back("msgerr=scope");
+  // 17 Dec 2026: only the workshop's own department or the committee (workshops.edit) email participants; view-only roles cannot
+  const sc0 = await staffScope(u);
+  if (!((!sc0.all && sc0.departments.includes(row!.w.department ?? "")) || can(u, "workshops.edit"))) back("msgerr=scope");
   if (f.get("confirm") !== "on") back("msgerr=confirm");
   const subject = (str(f, "subject") ?? "").slice(0, 150), body = (str(f, "body") ?? "").slice(0, 5000);
   if (subject.length < 3 || body.length < 5) back("msgerr=text");

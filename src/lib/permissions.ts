@@ -64,7 +64,9 @@ export const ROLE_PERMS: Record<string, Perm[]> = {
   VIEWER: ["dashboard", "registrations", "sessions", "feedback", "workshops", "workshops.all"],
   // 16 Dec 2026: Manager: views registrations (symposium / workshop filters, details), check-in desk, workshop attendance,
   // workshop participants with filters, CSV / Excel / PDF exports. Cannot edit registrations or payments.
-  MANAGER: ["dashboard", "registrations", "registrations.export", "checkin", "attendance", "participants"],
+  // 17 Dec 2026: + Sessions & Programme (view), Enquiries (contact messages), Workshop Programme: requests and every
+  // department's workshops, view only (no submit, edit, review or emails to participants)
+  MANAGER: ["dashboard", "registrations", "registrations.export", "checkin", "attendance", "participants", "sessions", "messages", "workshops", "workshops.all"],
 };
 /**
  * Department roles (15 Nov 2026): a user belongs to any number of departments, with one role in each.
@@ -100,7 +102,7 @@ export const can = (who: Who, p: Perm) => {
 export const ROLE_LABEL: Record<string, string> = {
   SUPER_ADMIN: "Super Admin", ADMIN: "Admin", SCIENTIFIC_COMMITTEE: "Scientific Committee", REGISTRATION_DESK: "Registration Desk", VIEWER: "Viewer",
   WP_CHAIR: "WP Committee Co-Chair", WP_MEMBER: "WP Committee Member", HOD: "Department login (HOD)", SC_CHAIR: "Scientific Committee Chair", SECRETARIAT: "Symposium Secretariat", MARKETING: "Marketing (flyer review)", CATERING: "Food department (read only)",
-  FACILITATION_CHAIR: "Chairperson, Facilitation Committee", MANAGER: "Manager (registrations, check-in, attendance)", DEPARTMENT: "Department staff only (no global access)",
+  FACILITATION_CHAIR: "Chairperson, Facilitation Committee", MANAGER: "Manager (registrations, check-in, attendance, view programme)", DEPARTMENT: "Department staff only (no global access)",
 };
 /** One line per permission, for the Users & Roles screen. */
 export const PERM_LABEL: Record<Perm, string> = {

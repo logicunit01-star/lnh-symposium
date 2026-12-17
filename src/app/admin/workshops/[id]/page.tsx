@@ -164,7 +164,7 @@ export default async function WorkshopDetail({ params, searchParams }: { params:
               {searchParams.msg && <div className="mt-3"><BatchProgress batch={searchParams.msg} /></div>}
               {searchParams.msgerr && <p role="alert" className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{MSG_ERR[searchParams.msgerr] ?? "Not sent."}</p>}
               {/* 8 Dec 2026: the department (HOD) emails its own workshop participants */}
-              {applicants.length > 0 && (
+              {applicants.length > 0 && (own || can(u, "workshops.edit")) && (
                 <details key={searchParams.msg ?? "new"} className="mt-3 rounded-xl border border-slate-200 p-3" open={!!searchParams.msgerr}>
                   <summary className="cursor-pointer text-sm font-semibold text-lnh-blue">Email these participants</summary>
                   <form action={messageWorkshopParticipants.bind(null, w.id)} className="mt-3 space-y-3">
