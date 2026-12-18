@@ -239,10 +239,12 @@ export async function certificatePdf(p: { name: string; certificateNo: string; e
 
 /**
  * 14 Dec 2026 (LNH): workshop certificate on LNH's approved design (assets/certificates/workshop-certificate.jpg, A4 landscape).
+ * 18 Dec 2026 (LNH): updated design "certificate of Participation updated.pdf" (new signature of the Secretary Symposium),
+ *   3508 x 2479 px at 300 dpi; the name and workshop lines are in the same place, so the positions below are unchanged.
  * Only the participant's name and the workshop title are printed, on the two lines of the design. No certificate number, no QR.
  */
 export async function workshopCertificatePdf(p: { name: string; workshop: string }) {
-  const W = 842, H = 595; // the design is 1600 x 1130 px, the same proportions as A4 landscape
+  const W = 842, H = 595; // positions below are measured on a 1600 x 1130 px scale (the design itself is 3508 x 2479 px); same proportions as A4 landscape
   const [bg, bold] = await Promise.all([
     readFile(path.join(process.cwd(), "assets", "certificates", "workshop-certificate.jpg")),
     readFile(path.join(process.cwd(), "assets", "flyer", "DMSans_700Bold.ttf")),
