@@ -571,6 +571,24 @@ export const feedback = pgTable("feedback", {
   createdAt: created(),
 }, (t) => ({ sIdx: index("fb_session_idx").on(t.sessionId) }));
 
+/** 18 Dec 2026 (LNH, Organizer_feedback_form.docx): the organizing department's feedback on a workshop, one per workshop.
+ *  answers: one per statement of OF_ITEMS (1-5, null = N/A). Filled in by the department's Head or Coordinator after the workshop ends. */
+export const organizerFeedback = pgTable("organizer_feedback", {
+  id: id(),
+  sessionId: text("session_id").notNull().unique().references(() => sessions.id, { onDelete: "cascade" }),
+  format: text("format"),
+  submittedByName: text("submitted_by_name").notNull(),
+  submittedByRole: text("submitted_by_role").notNull(),
+  answers: jsonb("answers").$type<(number | null)[]>().notNull(),
+  overall: integer("overall").notNull(),
+  future: text("future").notNull(),
+  comments: text("comments"),
+  userId: text("user_id"),
+  userName: text("user_name"),
+  createdAt: created(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
 /** Issues email 16 Nov 2026 (item 5): overall symposium feedback, one per symposium registration (checked in). */
 export const symposiumFeedback = pgTable("symposium_feedback", {
   id: id(),

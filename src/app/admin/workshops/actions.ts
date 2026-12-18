@@ -366,3 +366,39 @@ export async function inviteFacilitators(workshopId: string, f: FormData) {
   revalidatePath(`/admin/workshops/${workshopId}`);
   back(`fasent=${ok}&fafail=${failed}`);
 }
+
+/** 18 Dec 2026 (LNH, Organizer_feedback_form.docx): the organizing department's feedback after its workshop has ended.
+ *  Head or Coordinator of the workshop's own department (workshops.submit); one per workshop, can be updated later. */
+export async function saveOrganizerFeedback(workshopId: string, f: FormData) {
+  const u = await requirePerm("workshops");
+  const back = (q: string) => redirect(`/admin/workshops/${workshopId}?${q}#organizer-feedback`);
+  const { wpWorkshops } = await import("@/lib/wp");
+  const { OF_ITEMS, OF_FUTURE, OF_FORMAT, OF_SUBMITTER } = await import("@/lib/organizer-feedback");
+  const sc = await staffScope(u);
+  const row = (await wpWorkshops(sc)).find((r) => r.w.id === workshopId);
+  if (!row || row.w.status !== "APPROVED" || sc.all || !sc.departments.includes(row.w.department ?? "") || !can(u, "workshops.submit")) back("ofberr=scope");
+  if (row!.w.endsAt > new Date()) back("ofberr=early");
+  const answers: (number | null)[] = [];
+  for (let i = 0; i < OF_ITEMS.length; i++) {
+    const v = str(f, `q${i}`);
+    if (v === "NA" && OF_ITEMS[i].na) { answers.push(null); continue; }
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < 1 || n > 5) back(`ofberr=row&n=${i + 1}`);
+    answers.push(n);
+  }
+  const overall = Number(str(f, "overall"));
+  if (!Number.isInteger(overall) || overall < 1 || overall > 5) back("ofberr=overall");
+  const future = str(f, "future");
+  if (!OF_FUTURE.some(([k]) => k === future)) back("ofberr=future");
+  const name = (str(f, "byName") ?? "").slice(0, 120);
+  if (name.length < 3) back("ofberr=name");
+  const role = OF_SUBMITTER.some(([k]) => k === str(f, "byRole")) ? str(f, "byRole")! : "HOD";
+  const format = OF_FORMAT.some(([k]) => k === str(f, "format")) ? str(f, "format") : null;
+  const values = { format, submittedByName: name, submittedByRole: role, answers, overall, future: future!, comments: (str(f, "comments") ?? "").slice(0, 3000) || null, userId: u.sub, userName: u.name, updatedAt: new Date() };
+  const [prev] = await db.select({ id: s.organizerFeedback.id }).from(s.organizerFeedback).where(eq(s.organizerFeedback.sessionId, workshopId));
+  if (prev) await db.update(s.organizerFeedback).set(values).where(eq(s.organizerFeedback.id, prev.id));
+  else await db.insert(s.organizerFeedback).values({ sessionId: workshopId, ...values });
+  await log(workshopId, u, "APPROVED", "APPROVED", prev ? "Organizer feedback updated" : "Organizer feedback submitted");
+  revalidatePath(`/admin/workshops/${workshopId}`); revalidatePath("/admin/feedback");
+  back(prev ? "ofb=updated" : "ofb=saved");
+}

@@ -8,6 +8,8 @@ import { PageTitle } from "@/components/admin/ui";
 import { Bar, WpStatus, WpTabs, pct, usd } from "@/components/admin/wp";
 import { cn, fmtDate, pkr, ymdPk } from "@/lib/utils";
 import { decideLowFill } from "./actions";
+import { inArray } from "drizzle-orm";
+import { db, schema as s } from "@/lib/db";
 
 export const metadata = { title: "Workshop Programme" };
 
@@ -39,6 +41,11 @@ export default async function WorkshopConsole({ searchParams }: { searchParams: 
     const sq = p.toString(); return `/admin/workshops${sq ? `?${sq}` : ""}`;
   };
 
+  // 18 Dec 2026 (LNH): the department's ended workshops still waiting for its organizer feedback
+  const endedOwn = !sc.all && can(u, "workshops.submit") ? all.filter((r) => r.w.status === "APPROVED" && r.w.coChairDecision !== "CANCEL" && r.w.endsAt <= new Date()) : [];
+  const ofDone = endedOwn.length ? new Set((await db.select({ id: s.organizerFeedback.sessionId }).from(s.organizerFeedback).where(inArray(s.organizerFeedback.sessionId, endedOwn.map((r) => r.w.id)))).map((x) => x.id)) : new Set<string>();
+  const ofDue = endedOwn.filter((r) => !ofDone.has(r.w.id));
+
   const exportQ = q({ asOf: undefined }).replace("/admin/workshops", "");
 
   return (
@@ -51,11 +58,20 @@ export default async function WorkshopConsole({ searchParams }: { searchParams: 
           {/* 29 Nov 2026 (LNH): Excel wherever a PDF report can be downloaded */}
           <a href={`/api/admin/workshops/pdf${exportQ ? `${exportQ}&` : "?"}format=xlsx`} className="a-btn-ghost" title="The same report as an Excel workbook"><FileSpreadsheet className="h-4 w-4" />Export Excel</a>
           {/* 17 Dec 2026 (Workshop Chair): one row per participant with capacity, registered, empty, payment and attendance */}
-          <a href={`/api/admin/workshops/participants-report${exportQ}`} className="a-btn-ghost" title="Every participant of the workshops in the current filter: workshop no., date, capacity, registered, empty seats, reg no., name, institution, phone, email, payment status and attendance"><FileSpreadsheet className="h-4 w-4" />Participants report (Excel)</a>
+          <a href={`/api/admin/workshops/participants-report${exportQ}`} className="a-btn-ghost" title="Every participant of the workshops in the current filter: workshop no., date, capacity, registered, empty seats, reg no., name, institution, phone, email, payment status, attendance and certificate issued"><FileSpreadsheet className="h-4 w-4" />Participants report (Excel)</a>
         </>} />
       <WpTabs active="dash" pending={k.pendingNew + k.pendingRevision} canSubmit={can(u, "workshops.submit")} canVenues={can(u, "venues")} canCheckin={can(u, "checkin")} />
       {searchParams.denied && <p className="mb-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">You don’t have access to that section.</p>}
       {searchParams.deleted && <p className="mb-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Request withdrawn.</p>}
+
+      {ofDue.length > 0 && (
+        <div role="status" className="mb-6 rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sky-900">
+          <p className="font-semibold">Organizer feedback due: {ofDue.length} workshop{ofDue.length > 1 ? "s have" : " has"} ended. Please fill in the Departmental Workshop Feedback Form for the Workshop Committee.</p>
+          <ul className="mt-2 flex flex-wrap gap-2">{ofDue.map((r) => (
+            <li key={r.w.id}><Link href={`/admin/workshops/${r.w.id}#organizer-feedback`} className="inline-block rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-lnh-blue hover:underline">{r.w.workshopNo ? `${r.w.workshopNo} · ` : ""}{r.w.title}</Link></li>
+          ))}</ul>
+        </div>
+      )}
 
       {alerts.length > 0 && (
         <div role="alert" className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-900">

@@ -12,7 +12,8 @@ import { PageTitle } from "@/components/admin/ui";
 import { Bar, WpStatus, pct } from "@/components/admin/wp";
 import { CampusMap } from "@/components/CampusMap";
 import { cn, fmtDate, fmtDateTime, pkr } from "@/lib/utils";
-import { decideLowFill, deleteWorkshop, inviteFacilitators, messageWorkshopParticipants, notifyWaitlist, resubmitFlyer, reviewWorkshop, unlockWorkshop } from "../actions";
+import { decideLowFill, deleteWorkshop, inviteFacilitators, messageWorkshopParticipants, notifyWaitlist, resubmitFlyer, reviewWorkshop, saveOrganizerFeedback, unlockWorkshop } from "../actions";
+import { OrganizerFeedback } from "@/components/admin/OrganizerFeedback";
 import { BatchProgress } from "@/components/admin/BatchProgress";
 import { FacilitatorInvite } from "@/components/admin/FacilitatorInvite";
 import { getTemplate, renderTemplate } from "@/lib/email";
@@ -22,7 +23,7 @@ const FA_ERR: Record<string, string> = { confirm: "Tick the confirmation to send
 
 const MSG_ERR: Record<string, string> = { confirm: "Tick the confirmation to send the email.", text: "Enter a subject and a message.", none: "Nobody matches: no registered participants for this choice.", scope: "Only an approved workshop of your department can be emailed from here." };
 
-export default async function WorkshopDetail({ params, searchParams }: { params: { id: string }; searchParams: { saved?: string; err?: string; locked?: string; msg?: string; sent?: string; msgerr?: string; fasent?: string; fafail?: string; faerr?: string; n?: string } }) {
+export default async function WorkshopDetail({ params, searchParams }: { params: { id: string }; searchParams: { saved?: string; err?: string; locked?: string; msg?: string; sent?: string; msgerr?: string; fasent?: string; fafail?: string; faerr?: string; n?: string; ofb?: string; ofberr?: string } }) {
   const u = await requirePerm("workshops");
   const sc = await staffScope(u);
   const ev = await getEvent();
@@ -54,6 +55,10 @@ export default async function WorkshopDetail({ params, searchParams }: { params:
   const { eventDaysLabel } = await import("@/lib/event");
   const faPreview = renderTemplate(faTpl, { event_name: ev.name, event_dates: eventDaysLabel(ev), event_theme: ev.theme, contact_email: ev.contactEmail, ...facilitatorInviteVars(w, venue ?? null), name: "Prof. Dr. [facilitator's name]" });
   const faReply = faTpl.replyTo || null;
+
+  // 18 Dec 2026 (LNH): organizer feedback (Departmental Workshop Feedback Form) once the workshop has ended
+  const [ofb] = w.status === "APPROVED" ? await db.select().from(s.organizerFeedback).where(eq(s.organizerFeedback.sessionId, w.id)) : [];
+  const ended = w.endsAt <= new Date();
 
   const F = ({ l, v }: { l: string; v: React.ReactNode }) => <div><dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{l}</dt><dd className="mt-0.5 text-sm text-slate-800">{v || <span className="text-slate-400">—</span>}</dd></div>;
 
@@ -196,6 +201,11 @@ export default async function WorkshopDetail({ params, searchParams }: { params:
                 </div>
               ) : <p className="mt-2 text-sm text-slate-400">Nobody has registered yet.</p>}
             </div>
+          )}
+
+          {w.status === "APPROVED" && w.coChairDecision !== "CANCEL" && (
+            <OrganizerFeedback action={saveOrganizerFeedback.bind(null, w.id)} fb={ofb ?? null} canSubmit={own && can(u, "workshops.submit")} ended={ended}
+              endsLabel={fmtDateTime(w.endsAt)} mode={w.mode} userName={u.name} err={searchParams.ofberr} n={searchParams.n} saved={searchParams.ofb} />
           )}
 
           <div className="a-card p-5">
