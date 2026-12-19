@@ -240,7 +240,9 @@ export async function sendRegistrationNotice(id: string, kind: "created" | "paid
   } else {
     if (r.hasPass || !r.items.length) await sendMessage("REGISTRATION_CONFIRMED", r.phone, { ref: r.regNo, mediaUrl: qrLink("r", r.id), vars: { participant_name: name },
       text: `LNH Symposium: Dear ${r.firstName}, your registration ${r.regNo} is CONFIRMED. Fee ${pkr(r.totalFee)} received. See you on ${fmtDate(ev.startDate, { day: "numeric", month: "short" })}.` });
-    for (const i of r.items) await sendMessage("WORKSHOP_CONFIRMED", r.phone, { ref: i.ticketNo ?? r.regNo, vars: workshopVars(name, i.session, "Confirmed"),
+    // 18 Dec 2026 (eOcean): template 2731 shows a fixed sample image unless pdf_url is sent, so each workshop message now
+    // carries that ticket's own QR image (same public, signed link type as the symposium QR on 2730)
+    for (const i of r.items) await sendMessage("WORKSHOP_CONFIRMED", r.phone, { ref: i.ticketNo ?? r.regNo, mediaUrl: qrLink("t", i.id), vars: workshopVars(name, i.session, "Confirmed"),
       text: r.hasPass ? undefined : `LNH Symposium: Dear ${r.firstName}, workshop "${i.session.title.slice(0, 60)}" is CONFIRMED (${i.ticketNo ?? r.regNo}).` });
   }
 }
