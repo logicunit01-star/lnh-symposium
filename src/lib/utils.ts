@@ -31,7 +31,32 @@ export const SESSION_TYPE_LABEL: Record<string, string> = {
 };
 /** 14 Dec 2026 (LNH Marketing): debates are panel-type sessions with the DEBATE format; the agenda shows them as their own kind. */
 export const sessionKind = (p: { type: string; sessionFormat?: string | null }) => (p.sessionFormat === "DEBATE" ? "DEBATE" : p.type);
-export const TITLES = ["Prof.", "Assoc. Prof.", "Asst. Prof.", "Lecturer", "Dr.", "Mr.", "Ms.", "Mrs."];
+// 19 Dec 2026 (LNH): "Lecturer" removed; earlier records moved to "Dr." (migration 0042)
+export const TITLES = ["Prof.", "Assoc. Prof.", "Asst. Prof.", "Dr.", "Mr.", "Ms.", "Mrs."];
+
+/** Each word starts with a capital, the other letters small ("muhammad ALI-khan" -> "Muhammad Ali-Khan"). */
+export const properCase = (v: string) =>
+  v.trim().replace(/\s+/g, " ").toLowerCase().replace(/(^|[\s\-'’.(])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase());
+
+/** Academic titles are always printed on certificates, written out in full (LNH, 19 Dec 2026). */
+export const ACADEMIC_TITLE_FULL: Record<string, string> = { "Prof.": "Professor", "Assoc. Prof.": "Associate Professor", "Asst. Prof.": "Assistant Professor" };
+
+/** 19 Dec 2026 (LNH): the name printed on certificates; every word is capitalised.
+ *  - Prof. / Assoc. Prof. / Asst. Prof. always stay, written in full: "Professor Dr. Ahmed Raza", "Assistant Professor Sana Malik".
+ *  - Dr. / Mr. / Ms. / Mrs.: a first name that already starts with Dr / Dr. / DR / dr keeps that "Dr." and the chosen title is
+ *    left out (no "Dr. Dr. Ali"). */
+export function certificateName(r: { title?: string | null; firstName: string; lastName?: string | null }) {
+  const first = (r.firstName ?? "").trim();
+  const m = first.match(/^dr(?:\.\s*|\s+|$)/i);
+  // words without any letter (a lone "." or "-" typed to fill the last name) are left out
+  const rest = properCase(`${m ? first.slice(m[0].length) : first} ${r.lastName ?? ""}`.split(/\s+/).filter((w) => /\p{L}/u.test(w)).join(" "));
+  const name = m ? (rest ? `Dr. ${rest}` : "Dr.") : rest;
+  const title = (r.title ?? "").trim();
+  const academic = ACADEMIC_TITLE_FULL[title];
+  if (academic) return `${academic} ${name}`;
+  if (m || !title) return name;
+  return `${title} ${name}`;
+}
 export const SPECIALTIES = [
   "Anaesthesiology", "Cardiology", "Community Medicine / Public Health", "Dentistry", "Dermatology", "Emergency Medicine", "Endocrinology",
   "ENT", "Family Medicine", "Gastroenterology", "General Surgery", "Gynaecology & Obstetrics", "Haematology", "Health Management / Administration",

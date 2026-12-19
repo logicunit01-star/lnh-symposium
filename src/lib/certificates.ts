@@ -6,7 +6,7 @@ import { nextNumber, pad } from "./counters";
 import { getEvent, editionYear } from "./event";
 import { certificatePdf, workshopCertificatePdf } from "./pdf";
 import { sendEmail, emailLayout, sendSms } from "./notify";
-import { appUrl, fmtDate } from "./utils";
+import { appUrl, certificateName, fmtDate } from "./utils";
 
 /** Issues certificate numbers to eligible registrations and emails the download link. */
 export async function issueCertificates(opts: { attendedOnly: boolean; notify: boolean }) {
@@ -22,8 +22,8 @@ export async function issueCertificates(opts: { attendedOnly: boolean; notify: b
     await db.update(s.registrations).set({ certificateNo: no, certificateAt: new Date() }).where(eq(s.registrations.id, r.id));
     if (opts.notify) {
       const link = `${appUrl()}/api/certificates/${r.accessToken}`;
-      await sendTemplate("CERTIFICATE_READY", r.email, { name: `${r.title} ${r.firstName} ${r.lastName}`, certificate_no: no, link }, { ref: r.regNo });
-      await sendSms(r.phone, `LNH Symposium: Your e-certificate ${no} is ready. Download: ${link}`, "CERTIFICATE_READY", r.regNo, { participant_name: `${r.title} ${r.firstName} ${r.lastName}` });
+      await sendTemplate("CERTIFICATE_READY", r.email, { name: certificateName(r), certificate_no: no, link }, { ref: r.regNo });
+      await sendSms(r.phone, `LNH Symposium: Your e-certificate ${no} is ready. Download: ${link}`, "CERTIFICATE_READY", r.regNo, { participant_name: certificateName(r) });
     }
   }
   return rows.length;
@@ -35,7 +35,7 @@ export async function certificateFor(token: string) {
   const ev = await getEvent();
   const attended = r.items.filter((i) => i.session.type === "WORKSHOP" && (i.attendedAt || !r.checkedInAt));
   const pdf = await certificatePdf({
-    name: `${r.title} ${r.firstName} ${r.lastName}`, certificateNo: r.certificateNo, eventName: ev.name, theme: ev.theme,
+    name: certificateName(r), certificateNo: r.certificateNo, eventName: ev.name, theme: ev.theme,
     dates: `${fmtDate(ev.startDate, { day: "numeric", month: "long" })} - ${fmtDate(ev.endDate)}`,
     items: attended.map((i) => `Workshop: ${i.session.title}`), // no CME line (27 Nov 2026)
   });
@@ -61,8 +61,8 @@ export async function maybeIssueWorkshopCert(itemId: string, opts: { notify?: bo
   if (!done) return null; // issued by a parallel request
   if (opts.notify !== false) {
     const link = workshopCertUrl(it.id, r.accessToken);
-    await sendTemplate("WORKSHOP_CERTIFICATE", r.email, { name: `${r.title} ${r.firstName} ${r.lastName}`, workshop: it.session.title, certificate_no: no, link }, { ref: it.ticketNo ?? r.regNo }).catch((e) => console.error(e));
-    await sendSms(r.phone, `LNH Symposium: your certificate for "${it.session.title.slice(0, 60)}" is ready. ${link}`, "CERTIFICATE_READY", it.ticketNo ?? r.regNo, { participant_name: `${r.title} ${r.firstName} ${r.lastName}` }).catch(() => {});
+    await sendTemplate("WORKSHOP_CERTIFICATE", r.email, { name: certificateName(r), workshop: it.session.title, certificate_no: no, link }, { ref: it.ticketNo ?? r.regNo }).catch((e) => console.error(e));
+    await sendSms(r.phone, `LNH Symposium: your certificate for "${it.session.title.slice(0, 60)}" is ready. ${link}`, "CERTIFICATE_READY", it.ticketNo ?? r.regNo, { participant_name: certificateName(r) }).catch(() => {});
   }
   return no;
 }
@@ -72,7 +72,7 @@ export async function workshopCertificateFor(itemId: string, token: string) {
   if (!it?.certNo || it.registration.accessToken !== token) return null;
   const r = it.registration, w = it.session;
   // 14 Dec 2026 (LNH): the approved workshop certificate design; name and workshop only (the number stays in the portal for records)
-  const pdf = await workshopCertificatePdf({ name: `${r.title} ${r.firstName} ${r.lastName}`, workshop: w.title });
+  const pdf = await workshopCertificatePdf({ name: certificateName(r), workshop: w.title });
   return { pdf, no: it.certNo };
 }
 
