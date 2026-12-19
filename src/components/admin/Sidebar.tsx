@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { AtSign, MessageSquareText, CreditCard, UserCheck, LayoutDashboard, Users, ScanLine, CalendarRange, FileText, Star, Mic2, Settings, UserCog, Inbox, Bell, LogOut, Menu, X, ExternalLink, ClipboardCheck, MapPinned, UserPlus, Building2, Presentation, LayoutGrid, Send, Image as ImageIcon, UtensilsCrossed, Mail, HandHeart, BadgeCheck, BookOpen } from "lucide-react";
+import { AtSign, FileBarChart, MessageSquareText, CreditCard, UserCheck, LayoutDashboard, Users, ScanLine, CalendarRange, FileText, Star, Mic2, Settings, UserCog, Inbox, Bell, LogOut, Menu, X, ExternalLink, ClipboardCheck, MapPinned, UserPlus, Building2, Presentation, LayoutGrid, Send, Image as ImageIcon, UtensilsCrossed, Mail, HandHeart, BadgeCheck, BookOpen } from "lucide-react";
 import { can, DEPT_ROLE_LABEL, ROLE_LABEL, type Perm } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
@@ -36,6 +36,7 @@ const ITEMS: { href: string; label: string; I: any; p: Perm | Perm[] }[] = [
   { href: "/admin/notify-departments", label: "Email Departments", I: Mail, p: "notify.depts" },
   { href: "/admin/settings", label: "Event Settings", I: Settings, p: "settings" },
   { href: "/admin/payments", label: "Payments (PayPro)", I: CreditCard, p: "payments" },
+  { href: "/admin/payments/report", label: "PayPro Report", I: FileBarChart, p: "payments" },
   { href: "/admin/email-settings", label: "Email settings", I: AtSign, p: "mail" },
   { href: "/admin/messaging", label: "WhatsApp / SMS (xNotify)", I: MessageSquareText, p: "messaging" },
   { href: "/admin/users", label: "Users & Roles", I: UserCog, p: "users" },
@@ -54,7 +55,7 @@ export function Sidebar({ user }: { user: { name: string; email: string; role: s
       </Link>
       <ul className="flex-1 space-y-0.5 overflow-y-auto px-3">
         {ITEMS.filter((i) => (Array.isArray(i.p) ? i.p : [i.p]).some((p) => can(user, p))).map(({ href, label, I }) => {
-          const on = href === "/admin" || href === "/admin/dept" ? path === href : path.startsWith(href);
+          const on = href === "/admin" || href === "/admin/dept" ? path === href : path.startsWith(href) && !(href === "/admin/payments" && path.startsWith("/admin/payments/report"));
           return (
             <li key={href}>
               <Link href={href} onClick={() => setOpen(false)} className={cn("flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition", on ? "bg-white/10 font-semibold text-white" : "text-slate-400 hover:bg-white/5 hover:text-white")}>

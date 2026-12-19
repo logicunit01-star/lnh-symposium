@@ -12,6 +12,14 @@ export async function GET(req: Request) {
   const pay = txn ? await db.query.payments.findFirst({ where: eq(s.payments.txnRef, txn) }) : null;
   if (!pay) return NextResponse.redirect(`${appUrl()}/`, 303);
   const [r] = await db.select({ t: s.registrations.accessToken }).from(s.registrations).where(eq(s.registrations.id, pay.registrationId));
+  // 19 Dec 2026: keep what PayPro reported on each return (for the Super Admin PayPro report); the status still comes from ggos
+  const st = (u.searchParams.get("status") || "").slice(0, 40), msg = (u.searchParams.get("msg") || u.searchParams.get("message") || "").slice(0, 300);
+  if (st || msg) {
+    const raw = (pay.raw && typeof pay.raw === "object" ? pay.raw : {}) as Record<string, unknown>;
+    const returns = Array.isArray(raw.returns) ? (raw.returns as unknown[]).slice(-19) : [];
+    await db.update(s.payments).set({ raw: { ...raw, returns: [...returns, { at: new Date().toISOString(), status: st, msg, ordId: (u.searchParams.get("ordId") || "").slice(0, 40) }] } as any })
+      .where(eq(s.payments.id, pay.id)).catch((e) => console.error("PayPro return log", e));
+  }
   let q = "?pending=1";
   try {
     const c = await checkPayPro(txn);
