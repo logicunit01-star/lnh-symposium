@@ -25,7 +25,7 @@ export const addDays = (ymd: string, n: number) => new Date(new Date(`${ymd}T12:
 export const spanHasSunday = (ymd: string, days: number) => Array.from({ length: days }, (_, i) => addDays(ymd, i)).some(isSunday);
 export const FULL_DAY = { start: "09:00", end: "17:00" };
 
-export async function availability(q: { date: string; start: string; end: string; venueId: string | null; excludeId?: string | null; seats?: number; days?: number }) {
+export async function availability(q: { date: string; start: string; end: string; venueId: string | null; excludeId?: string | null; seats?: number; days?: number; anyDate?: boolean }) {
   const days = Math.min(3, Math.max(1, q.days ?? 1));
   const ev = await getEvent();
   const span = (d: string) => [at(d, q.start), at(addDays(d, days - 1), q.end)] as const;
@@ -38,8 +38,9 @@ export async function availability(q: { date: string; start: string; end: string
   const seats = q.seats ?? 1;
   const otherVenues = venues.filter((v) => v.id !== q.venueId && v.capacity >= seats && freeAt(v.id, startsAt, endsAt));
   // other dates in the workshop window (today onwards; Sundays included since 23 Nov 2026) when the chosen room is free at the same time
-  const from = [todayPk(), ev.workshopStart ? ymdPk(ev.workshopStart) : todayPk()].sort().at(-1)!;
-  const to = ev.workshopEnd ? ymdPk(ev.workshopEnd) : from;
+  // 21 Dec 2026: for the committee (not bound by the window) suggest the next 60 days from the chosen date instead
+  const from = q.anyDate ? todayPk() : [todayPk(), ev.workshopStart ? ymdPk(ev.workshopStart) : todayPk()].sort().at(-1)!;
+  const to = q.anyDate ? addDays([todayPk(), q.date].sort().at(-1)!, 60) : ev.workshopEnd ? ymdPk(ev.workshopEnd) : from;
   const otherDates: string[] = [];
   if (q.venueId) for (let d = new Date(`${from}T12:00:00Z`); ymdPk(d) <= to && otherDates.length < 8; d = new Date(d.getTime() + 864e5)) {
     const y = d.toISOString().slice(0, 10);

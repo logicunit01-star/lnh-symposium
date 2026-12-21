@@ -38,6 +38,12 @@ export async function submitWorkshop(_: FormResult, f: FormData): Promise<FormRe
   if (!id && !can(u, "workshops.submit")) return { error: "Your role cannot submit workshop requests." };
   const sc = await staffScope(u);
   const ev = await getEvent();
+  // 21 Dec 2026 (LNH): "Workshop window closes" is the submission deadline for departments; the committee (workshops.review:
+  // Chair / Co-Chair, Admin, Super Admin) may still add workshops and move them to any future date
+  const committee = can(u, "workshops.review");
+  const closedOn = ev.workshopEnd && Date.now() > ev.workshopEnd.getTime() ? ev.workshopEnd : null;
+  const closedMsg = closedOn ? `Workshop submissions closed on ${fmtDate(closedOn, { day: "numeric", month: "short", year: "numeric" })}. Contact the Workshop Committee to add or reschedule a workshop.` : "";
+  if (!id && closedOn && !committee) return { error: closedMsg };
 
   let existing: typeof s.sessions.$inferSelect | undefined;
   if (id) {
@@ -86,8 +92,8 @@ export async function submitWorkshop(_: FormResult, f: FormData): Promise<FormRe
   // D1: multi-day workshops run 09:00-17:00 on consecutive days; the record spans first day 09:00 to last day 17:00
   const [s0, e0] = days > 1 ? ["09:00", "17:00"] : [start, end];
   const startsAt = new Date(`${date}T${s0}:00+05:00`), endsAt = new Date(`${addDays(date, days - 1)}T${e0}:00+05:00`);
-  if (ev.workshopStart && ev.workshopEnd && (startsAt < ev.workshopStart || endsAt > ev.workshopEnd) && !keepsDate)
-    return { error: `The date must fall inside the workshop window (${fmtDate(ev.workshopStart, { day: "numeric", month: "short", year: "numeric" })} – ${fmtDate(ev.workshopEnd, { day: "numeric", month: "short", year: "numeric" })}).` };
+  if (!committee && ev.workshopStart && ev.workshopEnd && (startsAt < ev.workshopStart || endsAt > ev.workshopEnd) && !keepsDate)
+    return closedOn && endsAt > ev.workshopEnd ? { error: closedMsg } : { error: `The date must fall inside the workshop window (${fmtDate(ev.workshopStart, { day: "numeric", month: "short", year: "numeric" })} – ${fmtDate(ev.workshopEnd, { day: "numeric", month: "short", year: "numeric" })}).` };
   if (!HHMM.test(s0) || !HHMM.test(e0) || endsAt <= startsAt) return { error: "End time must be after start time (24-hour HH:MM)." };
   if (mode !== "ONLINE" && !venueId) return { error: "Choose a venue." };
   const [venue] = venueId ? await db.select().from(s.venues).where(eq(s.venues.id, venueId)) : [];

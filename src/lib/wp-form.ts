@@ -13,6 +13,8 @@ export async function formAContext() {
     db.select().from(s.venues).where(and(eq(s.venues.active, true), ne(s.venues.usage, "SCIENTIFIC"))).orderBy(asc(s.venues.building), asc(s.venues.name)),
     listDepartments(),
   ]);
-  const window = { from: ev.workshopStart ? ymdPk(ev.workshopStart) : "", to: ev.workshopEnd ? ymdPk(ev.workshopEnd) : "", today: ymdPk(new Date()) };
+  // 21 Dec 2026 (LNH): once "Workshop window closes" has passed, submissions are closed for departments (closedOn); the committee is not bound
+  const window = { from: ev.workshopStart ? ymdPk(ev.workshopStart) : "", to: ev.workshopEnd ? ymdPk(ev.workshopEnd) : "", today: ymdPk(new Date()),
+    closedOn: ev.workshopEnd && Date.now() > ev.workshopEnd.getTime() ? ymdPk(ev.workshopEnd) : "" };
   return { ev, venues, depts, weeks: ev.themeWeeks, window };
 }
