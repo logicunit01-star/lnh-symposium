@@ -14,6 +14,8 @@ import { CampusMap } from "@/components/CampusMap";
 import { cn, fmtDate, fmtDateTime, pkr } from "@/lib/utils";
 import { decideLowFill, deleteWorkshop, inviteFacilitators, messageWorkshopParticipants, notifyWaitlist, resubmitFlyer, reviewWorkshop, saveOrganizerFeedback, unlockWorkshop } from "../actions";
 import { OrganizerFeedback } from "@/components/admin/OrganizerFeedback";
+import { ParticipantFeedback } from "@/components/admin/ParticipantFeedback";
+import { workshopFeedbackFor } from "@/lib/workshop-feedback-view";
 import { BatchProgress } from "@/components/admin/BatchProgress";
 import { FacilitatorInvite } from "@/components/admin/FacilitatorInvite";
 import { getTemplate, renderTemplate } from "@/lib/email";
@@ -59,6 +61,9 @@ export default async function WorkshopDetail({ params, searchParams }: { params:
   // 18 Dec 2026 (LNH): organizer feedback (Departmental Workshop Feedback Form) once the workshop has ended
   const [ofb] = w.status === "APPROVED" ? await db.select().from(s.organizerFeedback).where(eq(s.organizerFeedback.sessionId, w.id)) : [];
   const ended = w.endsAt <= new Date();
+  // 21 Dec 2026 (LNH): participants' feedback (with names) for the workshop's own department and the committee
+  const pfb = w.status === "APPROVED" ? await workshopFeedbackFor(w.id) : null;
+  const attendedN = applicants.filter((x) => x.i.verifiedAt || x.i.attendedAt).length;
 
   const F = ({ l, v }: { l: string; v: React.ReactNode }) => <div><dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{l}</dt><dd className="mt-0.5 text-sm text-slate-800">{v || <span className="text-slate-400">—</span>}</dd></div>;
 
@@ -202,6 +207,8 @@ export default async function WorkshopDetail({ params, searchParams }: { params:
               ) : <p className="mt-2 text-sm text-slate-400">Nobody has registered yet.</p>}
             </div>
           )}
+
+          {pfb && <ParticipantFeedback d={pfb} workshopId={w.id} attended={attendedN} />}
 
           {w.status === "APPROVED" && w.coChairDecision !== "CANCEL" && (
             <OrganizerFeedback action={saveOrganizerFeedback.bind(null, w.id)} fb={ofb ?? null} canSubmit={own && can(u, "workshops.submit")} ended={ended}
