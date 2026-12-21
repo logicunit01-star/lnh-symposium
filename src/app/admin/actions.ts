@@ -217,13 +217,17 @@ export async function saveMember(id: string | null, f: FormData) {
 export async function deleteMember(id: string) { await requirePerm("content"); await db.delete(s.committee).where(eq(s.committee.id, id)); revalidatePath("/admin/content"); }
 
 // ---------------- settings ----------------
-export async function saveSettings(f: FormData) {
+export async function saveSettings(f: FormData): Promise<{ ok?: boolean; error?: string }> {
   const me = await requirePerm("settings");
+  // 21 Dec 2026: problems come back to the Save bar instead of an error page; checked before anything is saved
+  for (const [k, v] of [...f.entries()])
+    if (k.startsWith("tplfile_") && !k.startsWith("tplfile_del_") && typeof v === "object" && v && (v as File).size > 5 * 1024 * 1024) return { error: `${(v as File).name} is larger than 5 MB.` };
+  for (const k of ["edition", "name", "theme", "venue", "contactEmail", "contactPhone"]) if (!str(f, k)) return { error: "Fill in the edition, event name, event title, venue, contact email and contact phone." };
+  if (!str(f, "startDate") || !str(f, "endDate")) return { error: "Enter the event start and end dates." };
   for (const [k, v] of [...f.entries()]) {
     if (k.startsWith("tplfile_del_") && v === "on") await db.delete(s.agendaTemplateFiles).where(eq(s.agendaTemplateFiles.format, k.slice(12)));
     if (k.startsWith("tplfile_") && !k.startsWith("tplfile_del_") && typeof v === "object" && v && (v as File).size > 0) {
       const file = v as File;
-      if (file.size > 5 * 1024 * 1024) throw new Error(`${file.name} is larger than 5 MB.`);
       const row = { format: k.slice(8), fileName: file.name.slice(0, 160), mime: file.type || "application/octet-stream", size: file.size, data: Buffer.from(await file.arrayBuffer()).toString("base64"), uploadedBy: me.name, uploadedAt: new Date() };
       await db.insert(s.agendaTemplateFiles).values(row).onConflictDoUpdate({ target: s.agendaTemplateFiles.format, set: row });
     }
@@ -257,6 +261,7 @@ export async function saveSettings(f: FormData) {
     agendaTemplates: Object.fromEntries([...f.entries()].filter(([k]) => k.startsWith("tpl_")).map(([k, v]) => [k.slice(4), String(v)])),
   }).where(eq(s.event.id, 1));
   revalidatePath("/", "layout");
+  return { ok: true };
 }
 export async function saveFee(id: number | null, f: FormData) {
   await requirePerm("settings");

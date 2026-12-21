@@ -5,6 +5,7 @@ import { db, schema as s } from "@/lib/db";
 import { requirePerm } from "@/lib/auth";
 import { getEvent } from "@/lib/event";
 import { PageTitle } from "@/components/admin/ui";
+import { PendingButton, SettingsForm } from "@/components/admin/SettingsForm";
 import { TZ } from "@/lib/utils";
 import { saveSettings, saveFee, resetDemoContent } from "../actions";
 import { DEFAULT_QC_GUIDELINES, SESSION_FORMATS } from "@/lib/scientific";
@@ -29,7 +30,7 @@ export default async function Settings({ searchParams }: { searchParams: { reset
     <>
       <PageTitle title="Event settings" sub="All dates/times are Pakistan time (PKT)." />
       {searchParams.reset && <p className="mb-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Demo content has been reset: new programme, workshops and speakers loaded; registrations cleared.</p>}
-      <form action={saveSettings} className="a-card grid gap-4 p-6 sm:grid-cols-2">
+      <SettingsForm action={saveSettings} className="a-card grid gap-4 p-6 sm:grid-cols-2">
         <F n="edition" l="Edition" v={ev.edition} /><F n="name" l="Event name" v={ev.name} />
         <F n="theme" l="Event title / theme" v={ev.theme} span /><F n="mainTheme" l="Main theme" v={ev.mainTheme} span /><F n="tagline" l="Tagline" v={ev.tagline} span />
         <F n="eventDays" l="Symposium days (YYYY-MM-DD, comma separated)" v={ev.eventDays.join(", ")} span />
@@ -95,8 +96,7 @@ export default async function Settings({ searchParams }: { searchParams: { reset
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="workshopsLive" defaultChecked={ev.workshopsLive} /> Pre-symposium workshops are live (the Workshops pages and workshop tickets; otherwise "coming soon")</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="certificatesLive" defaultChecked={ev.certificatesLive} /> E-certificates are available (the E-certificates page; otherwise "coming soon")</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="speakersLive" defaultChecked={ev.speakersLive} /> Speakers are live (shows "Explore Speakers" and the speakers section on the homepage)</label>
-        <div className="sm:col-span-2"><button className="a-btn-primary">Save settings</button></div>
-      </form>
+      </SettingsForm>
       {process.env.ALLOW_DEMO_RESET === "1" && u.role === "SUPER_ADMIN" && <form action={resetDemoContent} className="a-card mt-6 flex flex-wrap items-center justify-between gap-3 border-rose-200 p-5">
         <div><p className="font-semibold text-slate-800">Reset demo content</p><p className="text-sm text-slate-500">Loads the 2027 demo programme (AI · Robotics · Digitization days and pre-conference workshops) and event dates. Deletes all registrations, accounts, programme, speakers and committee. Super Admin only.</p></div>
         <button className="a-btn-red">Reset demo content</button>
@@ -119,7 +119,7 @@ export default async function Settings({ searchParams }: { searchParams: { reset
 
                 <td><input form={id} name="note" defaultValue={f?.note ?? ""} className="a-input" /></td>
                 <td><input form={id} name="active" type="checkbox" defaultChecked={f?.active ?? true} /></td>
-                <td><form id={id} action={saveFee.bind(null, f?.id ?? null)}><button className="a-btn-primary py-1.5 text-xs">{f ? "Save" : "Add"}</button></form></td>
+                <td><form id={id} action={saveFee.bind(null, f?.id ?? null)}><PendingButton className="a-btn-primary py-1.5 text-xs">{f ? "Save" : "Add"}</PendingButton></form></td>
               </tr>
             );
           })}</tbody>
