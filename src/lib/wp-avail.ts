@@ -38,9 +38,9 @@ export async function availability(q: { date: string; start: string; end: string
   const seats = q.seats ?? 1;
   const otherVenues = venues.filter((v) => v.id !== q.venueId && v.capacity >= seats && freeAt(v.id, startsAt, endsAt));
   // other dates in the workshop window (today onwards; Sundays included since 23 Nov 2026) when the chosen room is free at the same time
-  // 21 Dec 2026: for the committee (not bound by the window) suggest the next 60 days from the chosen date instead
-  const from = q.anyDate ? todayPk() : [todayPk(), ev.workshopStart ? ymdPk(ev.workshopStart) : todayPk()].sort().at(-1)!;
-  const to = q.anyDate ? addDays([todayPk(), q.date].sort().at(-1)!, 60) : ev.workshopEnd ? ymdPk(ev.workshopEnd) : from;
+  // 21 Dec 2026 (LNH): workshops may be on any date from today (the window is only the submission period): suggest the next 60 days
+  const from = todayPk();
+  const to = addDays([todayPk(), q.date].sort().at(-1)!, 60);
   const otherDates: string[] = [];
   if (q.venueId) for (let d = new Date(`${from}T12:00:00Z`); ymdPk(d) <= to && otherDates.length < 8; d = new Date(d.getTime() + 864e5)) {
     const y = d.toISOString().slice(0, 10);

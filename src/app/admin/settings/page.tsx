@@ -44,7 +44,8 @@ export default async function Settings({ searchParams }: { searchParams: { reset
         <F n="abstractOpen" l="Abstract submission opens" t="datetime-local" v={dt(ev.abstractOpen)} /><F n="abstractDeadline" l="Abstract deadline" t="datetime-local" v={dt(ev.abstractDeadline)} />
         <F n="abstractWordLimit" l="Abstract word limit" t="number" v={ev.abstractWordLimit} /><div />
         <p className="sm:col-span-2 mt-2 border-t border-slate-200 pt-4 text-xs font-bold uppercase tracking-wider text-slate-500">Pre-symposium workshops</p>
-        <F n="workshopStart" l="Workshop window opens" t="datetime-local" v={dt(ev.workshopStart)} /><F n="workshopEnd" l="Workshop window closes" t="datetime-local" v={dt(ev.workshopEnd)} />
+        <F n="workshopStart" l="Workshop submissions open (departments)" t="datetime-local" v={dt(ev.workshopStart)} /><F n="workshopEnd" l="Workshop submissions close (departments)" t="datetime-local" v={dt(ev.workshopEnd)} />
+        <p className="-mt-2 text-xs text-slate-500 sm:col-span-2">Only HODs and coordinators are bound by these times: outside them they cannot submit a new workshop or move one to another date (they can still edit details). A workshop can be on any date from today. The Workshop Committee (Chair / Co-Chair), Admin and Super Admin can always add and reschedule.</p>
         <div className="sm:col-span-2"><label className="a-label">Theme weeks (one per line: YYYY-MM-DD start, label)</label><textarea name="themeWeeks" rows={5} defaultValue={ev.themeWeeks.map((w) => `${w.from}, ${w.label}`).join("\n")} className="a-input font-mono text-xs" /></div>
         <F n="seatTarget" l="Seat target (committee dashboard)" t="number" v={ev.seatTarget} /><F n="usdRate" l="PKR per USD (revenue dashboard)" t="number" v={ev.usdRate} />
         <F n="seatHoldHours" l="Unpaid workshop seat hold, hours (then cancelled and seats released; 0 = never)" t="number" v={ev.seatHoldHours} />

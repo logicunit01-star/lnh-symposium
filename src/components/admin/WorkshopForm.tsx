@@ -114,7 +114,7 @@ function Submit({ edit, blocked }: { edit: boolean; blocked?: boolean }) {
 }
 
 export function WorkshopForm({ venues, weeks, window, fixedDepartment, departments, ownDepartments, init = {}, committee = false }: {
-  venues: V[]; weeks: { from: string; label: string }[]; window: { from: string; to: string; today?: string; closedOn?: string }; fixedDepartment: string | null; departments: string[]; ownDepartments?: string[]; init?: WorkshopInitial;
+  venues: V[]; weeks: { from: string; label: string }[]; window: { from: string; to: string; today?: string; closedOn?: string; opensOn?: string }; fixedDepartment: string | null; departments: string[]; ownDepartments?: string[]; init?: WorkshopInitial;
   committee?: boolean; // D3: the committee or Super Admin is editing (also after the decision)
 }) {
   const [mode, setMode] = useState(init.mode ?? "ONSITE");
@@ -129,18 +129,19 @@ export function WorkshopForm({ venues, weeks, window, fixedDepartment, departmen
   }, []);
   const [state, action] = useFormState<FormResult, FormData>(submitWorkshop, null);
   const [venueId, setVenueId] = useState(init.venueId ?? "");
-  // 21 Dec 2026 (LNH): the workshop window binds departments only; the committee (Chair / Co-Chair, Admin, Super Admin) may use any future date
-  const free = committee;
-  const firstDay = (() => { const m = [window.today ?? "", free ? "" : window.from].filter(Boolean).sort().at(-1) ?? ""; if (!m) return ""; return m; })(); // 23 Nov 2026 (LNH): Sundays are allowed
+  // 21 Dec 2026 (LNH): a workshop may be on any date from today; "Workshop window opens / closes" only limits WHEN departments may submit.
+  // After the deadline a department may still edit its workshop but not move it to another date (the committee can).
+  const deptLocked = !committee && !!(window.closedOn || window.opensOn);
+  const firstDay = window.today ?? ""; // 23 Nov 2026 (LNH): Sundays are allowed
   const [date, setDate] = useState(init.date ?? firstDay);
   const [cap, setCap] = useState<number>(init.capacity ?? 30);
   const v = venues.find((x) => x.id === venueId);
   // Schedule rules (Dashboard Findings, 9 Nov): no past dates, hours follow the workshop duration (Sundays allowed since 23 Nov 2026),
   // and the room check runs as soon as the date, time or room changes (first come, first served).
   const today = window.today ?? "";
-  const minDate = [today, free ? "" : window.from].filter(Boolean).sort().at(-1) ?? "";
-  const maxDate = free ? "" : window.to;
-  const closedMsg = window.closedOn ? `Workshop submissions closed on ${longDate(window.closedOn)}. Contact the Workshop Committee to add or reschedule a workshop.` : "Choose a date inside the workshop window.";
+  const minDate = today;
+  const closedMsg = window.closedOn ? `Workshop submissions closed on ${window.closedOn}. Contact the Workshop Committee to add or reschedule a workshop.`
+    : `Workshop submissions open on ${window.opensOn}. Contact the Workshop Committee to add or reschedule a workshop.`;
   const [start, setStart] = useState(init.start ?? "09:00");
   const [dur, setDur] = useState(() => { if ((init.days ?? 1) > 1) return -(init.days ?? 1); const d = init.start && init.end ? toMin(init.end) - toMin(init.start) : 240; return DURATIONS.includes(d) ? d : Math.max(30, d); });
   const days = dur < 0 ? -dur : 1;
@@ -150,9 +151,8 @@ export function WorkshopForm({ venues, weeks, window, fixedDepartment, departmen
   const lastDay = date ? addDays(date, days - 1) : "";
   const keepsDate = !!init.id && date === init.date;
   // 21 Dec 2026: a workshop that keeps its date stays editable after the window closes
-  const dateErr = !date || keepsDate ? "" : minDate && date < minDate ? (date < today ? "This date has passed. Choose a date from today onwards." : "Choose a date inside the workshop window.")
-    : maxDate && date > maxDate ? closedMsg
-    : days > 1 && maxDate && lastDay > maxDate ? (window.closedOn ? closedMsg : `The last day (${longDate(lastDay)}) falls after the workshop window.`) : "";
+  const dateErr = !date || keepsDate ? "" : minDate && date < minDate ? "This date has passed. Choose a date from today onwards."
+    : deptLocked && init.id ? closedMsg : "";
   const [avail, setAvail] = useState<Avail | null>(null);
   const [checking, setChecking] = useState(false);
   const [showAlt, setShowAlt] = useState(false);
@@ -215,7 +215,7 @@ export function WorkshopForm({ venues, weeks, window, fixedDepartment, departmen
       <section className="a-card p-6">
         <h2 className="mb-4 font-display text-base font-bold text-slate-900">2 · Schedule and venue</h2>
         <div className="grid gap-4 sm:grid-cols-3">
-          <div><L flyer>Proposed date</L><input type="date" name="date" required min={keepsDate ? undefined : minDate || undefined} max={keepsDate ? undefined : maxDate || undefined} value={date} onChange={(e) => setDate(e.target.value)} className={`a-input ${dateErr ? "border-rose-400" : ""}`} aria-invalid={!!dateErr} aria-describedby="date-help" />
+          <div><L flyer>Proposed date</L><input type="date" name="date" required min={keepsDate ? undefined : minDate || undefined} value={date} onChange={(e) => setDate(e.target.value)} className={`a-input ${dateErr ? "border-rose-400" : ""}`} aria-invalid={!!dateErr} aria-describedby="date-help" />
             <p id="date-help" className={`mt-1 text-xs ${dateErr ? "font-semibold text-rose-600" : "text-slate-500"}`}>{dateErr || (week ? <>Theme week {week} · {weeks[week - 1]?.label}</> : "Outside the theme weeks")}</p></div>
           <div><L flyer>Duration</L>
             <select name="duration" value={dur} onChange={(e) => { const d = Number(e.target.value); setDur(d); if (d < 0) setStart("09:00"); else if (toMin(start) + d > 24 * 60) setStart(toHM(24 * 60 - d)); }} className="a-input">{durs.map((d) => <option key={d} value={d}>{durLabel(d)}</option>)}</select>
@@ -312,7 +312,7 @@ export function WorkshopForm({ venues, weeks, window, fixedDepartment, departmen
             <p className="mt-5 text-xs font-bold uppercase tracking-wider text-slate-500">{v?.name} is free {start}–{end} on</p>
             {avail.otherDates.length ? <div className="mt-2 flex flex-wrap gap-2">{avail.otherDates.map((d) => (
               <button key={d} type="button" onClick={() => { setDate(d); setShowAlt(false); }} className="a-btn-ghost py-1 text-xs">{longDate(d)}</button>
-            ))}</div> : <p className="mt-2 text-sm text-slate-500">No other free date in the workshop window at this time.</p>}
+            ))}</div> : <p className="mt-2 text-sm text-slate-500">No other free date in the next 60 days at this time.</p>}
             <p className="mt-5 text-xs font-bold uppercase tracking-wider text-slate-500">Free rooms on {longDate(date)}, {start}–{end}</p>
             {avail.otherVenues.length ? <ul className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200">{avail.otherVenues.map((o) => (
               <li key={o.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm"><span><b>{o.name}</b><span className="block text-xs text-slate-500">{o.building} · {o.capacity} seats</span></span>
